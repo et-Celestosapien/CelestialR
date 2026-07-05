@@ -1,0 +1,261 @@
+# ============================================================================
+# Module: Cox Proportional Hazards Regression (Refactored)
+# ============================================================================
+
+library(shiny)
+library(shinydashboard)
+library(survival)
+library(gt)
+library(gtsummary)
+library(dplyr)
+
+coxUI <- function(id) {
+  ns <- NS(id)
+  tagList(
+    fluidRow(
+      box(
+        title = "Cox Regression Settings", status = "primary", solidHeader = TRUE, width = 3,
+        h5("Survival Variables"),
+        uiOutput(ns("time_var_ui")),
+        uiOutput(ns("event_var_ui")),
+        uiOutput(ns("event_target_ui")),
+        hr(),
+        uiOutput(ns("uni_vars_ui")),
+        uiOutput(ns("multi_vars_ui")),
+        uiOutput(ns("ref_levels_ui")),
+        hr(),
+        h5("Options"),
+        checkboxInput(ns("show_uni_forest"), "Univariate Forest Plots", FALSE),
+        checkboxInput(ns("show_multi_forest"), "Multivariate Forest Plot", FALSE),
+        checkboxInput(ns("show_vif"), "Multicollinearity (VIF)", FALSE),
+        checkboxInput(ns("show_concordance"), "Concordance Index", TRUE),
+        analysis_controls(ns)
+      ),
+      column(9,
+        box(
+          title = "Univariate Cox Regression", status = "primary", width = 12,
+          p("Each variable tested independently against the survival outcome."),
+          table_controls(ns, "cox_uni"),
+          div(id = ns("cont_cox_uni"),
+            withSpinner(gt_output(ns("uni_table")), type = 6, color = "#7c3aed")
+          )
+        ),
+        conditionalPanel(
+          condition = sprintf("input['%s'] == true", ns("show_uni_forest")),
+          box(
+            title = "Univariate Forest Plots", width = 12,
+            uiOutput(ns("uni_forest_ui"))
+          )
+        ),
+        box(
+          title = "Multivariate Cox Regression", status = "primary", width = 12,
+          p("All selected variables in a single model."),
+          table_controls(ns, "cox_multi"),
+          div(id = ns("cont_cox_multi"),
+            withSpinner(gt_output(ns("multi_table")), type = 6, color = "#7c3aed")
+          ),
+          conditionalPanel(
+            condition = sprintf("input['%s'] == true", ns("show_concordance")),
+            table_controls(ns, "concordance"),
+            div(id = ns("cont_concordance"),
+              gt_output(ns("concordance_table"))
+            )
+          )
+        ),
+        conditionalPanel(
+          condition = sprintf("input['%s'] == true", ns("show_multi_forest")),
+          box(
+            title = "Multivariate Forest Plot", width = 12,
+            plot_controls(ns, "cox_forest", "Multivariate Forest"),
+            withSpinner(plotOutput(ns("multi_forest"), height = "500px"),
+                        type = 6, color = "#7c3aed")
+          )
+        ),
+        conditionalPanel(
+          condition = sprintf("input['%s'] == true", ns("show_vif")),
+          box(
+            title = "Collinearity Diagnostics (VIF)", status = "warning", width = 12,
+            table_controls(ns, "vif"),
+            div(id = ns("cont_vif"),
+              gt_output(ns("vif_table"))
+            )
+          )
+        )
+      )
+    )
+  )
+}
+
+coxServer <- function(id, dataset, current_theme) {
+  moduleServer(id, function(input, output, session) {
+    ns <- session$ns
+
+    # --- Dynamic UI ---
+    output$time_var_ui <- renderUI({
+      req(dataset())
+      selectInput(ns("time_var"), "Time Variable:", choices = names(dataset()))
+    })
+    output$event_var_ui <- renderUI({
+      req(dataset())
+      selectInput(ns("event_var"), "Event Variable:", choices = names(dataset()))
+    })
+    output$event_target_ui <- renderUI({
+      req(dataset(), input$event_var)
+      vals <- unique(na.omit(dataset()[[input$event_var]]))
+      selectInput(ns("event_target"), "Event Value:", choices = vals)
+    })
+    output$uni_vars_ui <- renderUI({
+      req(dataset())
+      selectizeInput(ns("uni_vars"), "Univariate Variables:",
+                     choices = names(dataset()), multiple = TRUE)
+    })
+    output$multi_vars_ui <- renderUI({
+      req(dataset())
+      selectizeInput(ns("multi_vars"), "Multivariate Variables:",
+                     choices = names(dataset()), multiple = TRUE)
+    })
+
+    # --- Reset Logic ---
+    observeEvent(input$reset_module, {
+      updateSelectizeInput(session, "uni_vars", selected = character(0))
+      updateSelectizeInput(session, "multi_vars", selected = character(0))
+    })
+
+    # --- Prepared data ---
+    cox_df <- reactive({
+      req(dataset(), input$time_var, input$event_var, input$event_target)
+      df <- as.data.frame(dataset())
+      df$time <- as.numeric(df[[input$time_var]])
+      df$event <- ifelse(df[[input$event_var]] == input$event_target, 1, 0)
+
+      all_vars <- unique(c(input$uni_vars, input$multi_vars))
+      for (var in all_vars) {
+        if (is.factor(df[[var]]) || is.character(df[[var]])) {
+          df[[var]] <- as.factor(df[[var]])
+          ref_val <- input[[paste0("ref_", make.names(var))]]
+          if (!is.null(ref_val) && ref_val %in% levels(df[[var]])) {
+            df[[var]] <- relevel(df[[var]], ref = as.character(ref_val))
+          }
+        }
+      }
+      df
+    }) %>% bindEvent(input$run_analysis)
+
+    # --- Multivariate Fit ---
+    multi_fit <- reactive({
+      req(cox_df(), input$multi_vars)
+      df <- cox_df()
+      df_sub <- df %>% select(time, event, all_of(input$multi_vars)) %>% na.omit()
+      form <- as.formula(paste("Surv(time, event) ~",
+                               paste(input$multi_vars, collapse = " + ")))
+      tryCatch(coxph(form, data = df_sub), error = function(e) {
+        showNotification(paste("Multivariate Cox failed:", e$message), type = "error")
+        NULL
+      })
+    })
+
+    uni_fits <- reactive({
+      req(cox_df(), input$uni_vars)
+      df <- cox_df()
+      fits <- list()
+      for (v in input$uni_vars) {
+        form <- as.formula(paste("Surv(time, event) ~", v))
+        fits[[v]] <- tryCatch(coxph(form, data = df %>% na.omit()), error = function(e) NULL)
+      }
+      fits
+    })
+
+    # --- Outputs ---
+    output$uni_table <- render_gt({
+      req(input$uni_vars, cox_df())
+      df <- cox_df()
+      tryCatch({
+        tbl_uvregression(
+          data = df %>% select(time, event, all_of(input$uni_vars)),
+          method = coxph, y = Surv(time, event),
+          exponentiate = TRUE
+        ) %>% as_gt()
+      }, error = function(e) {
+        validate(need(FALSE, paste("Univariate table failed:", e$message)))
+      })
+    })
+
+    output$multi_table <- render_gt({
+      req(multi_fit())
+      tbl_regression(multi_fit(), exponentiate = TRUE) %>% as_gt()
+    })
+
+    output$concordance_table <- render_gt({
+      req(multi_fit())
+      c_stat <- summary(multi_fit())$concordance
+      data.frame(Metric = "Concordance", Value = round(c_stat[1], 3)) %>% gt()
+    })
+
+    # --- Univariate forest plots ---
+    output$uni_forest_ui <- renderUI({
+      req(input$show_uni_forest, uni_fits())
+      fits <- uni_fits()
+      valid <- names(fits)[!vapply(fits, is.null, logical(1))]
+      validate(need(length(valid) > 0, "No univariate models could be fitted."))
+      tagList(lapply(valid, function(v) {
+        plotOutput(ns(paste0("uni_forest_", make.names(v))), height = "400px")
+      }))
+    })
+
+    observe({
+      req(input$show_uni_forest, uni_fits())
+      fits <- uni_fits()
+      for (v in names(fits)) {
+        local({
+          var_name <- v
+          fit_obj <- fits[[var_name]]
+          out_id <- paste0("uni_forest_", make.names(var_name))
+          output[[out_id]] <- renderPlot({
+            req(fit_obj)
+            custom_forest_plot(fit_obj, title_text = paste("Univariate:", var_name))
+          })
+        })
+      }
+    })
+
+    # --- Forest ---
+    output$multi_forest <- renderPlot({
+      req(multi_fit())
+      ggforest(multi_fit())
+    })
+
+    # --- Export Handlers ---
+    output$dl_tbl_cox_uni <- downloadHandler(
+      filename = function() "cox_univariate.csv",
+      content = function(file) {
+        req(cox_df(), input$uni_vars)
+        df <- cox_df()
+        rows <- lapply(input$uni_vars, function(v) {
+          fit <- tryCatch(
+            coxph(as.formula(paste("Surv(time, event) ~", v)), data = df %>% na.omit()),
+            error = function(e) NULL
+          )
+          if (is.null(fit)) return(NULL)
+          broom::tidy(fit, exponentiate = TRUE) %>% mutate(variable = v)
+        })
+        rows <- Filter(Negate(is.null), rows)
+        if (length(rows) > 0) write.csv(dplyr::bind_rows(rows), file, row.names = FALSE)
+      }
+    )
+
+    output$dl_tbl_cox_multi <- downloadHandler(
+      filename = function() "cox_multivariate.csv",
+      content = function(file) {
+        write.csv(as.data.frame(broom::tidy(multi_fit(), exponentiate = TRUE)), file)
+      }
+    )
+
+    output$dl_plt_cox_forest <- downloadHandler(
+      filename = function() "cox_forest_plot.png",
+      content = function(file) {
+        p <- ggforest(multi_fit())
+        ggsave(file, p, width = 10, height = 8)
+      }
+    )
+  })
+}

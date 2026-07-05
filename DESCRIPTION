@@ -1,0 +1,42 @@
+Package: OncoDashR
+Title: OncoDash R — Oncology Research Analysis Suite
+Version: 1.0.0
+Authors@R: person("OncoDash", role = c("aut", "cre"), email = "oncodash@example.com")
+Description: Shiny application combining clinical oncology statistics with molecular
+    genomics analysis including oncoprint, heatmaps, differential expression,
+    pathway analysis, biomarkers, and CNV visualization.
+License: MIT
+Encoding: UTF-8
+Roxygen: list(markdown = TRUE)
+Depends: R (>= 4.1.0)
+Imports:
+    shiny,
+    shinydashboard,
+    shinycssloaders,
+    shinyWidgets,
+    shinyjs,
+    DT,
+    dplyr,
+    tidyr,
+    ggplot2,
+    survival,
+    broom
+Suggests:
+    testthat (>= 3.0.0),
+    renv,
+    maftools,
+    ComplexHeatmap,
+    DESeq2,
+    limma,
+    clusterProfiler,
+    fgsea,
+    msigdbr,
+    GSVA,
+    copynumber,
+    pheatmap,
+    survminer,
+    ggsurvfit,
+    tidycmprsk,
+    survRM2,
+    officer,
+    flextable

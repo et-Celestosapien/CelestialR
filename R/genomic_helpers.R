@@ -74,8 +74,8 @@ align_sample_ids <- function(expr, clinical, sample_col) {
   if (is.null(expr) || is.null(clinical)) {
     return(list(ok = FALSE, message = "Expression or clinical data missing."))
   }
-  expr_samples <- colnames(expr)
-  clin_samples <- clinical[[sample_col]]
+  expr_samples <- trimws(colnames(expr))
+  clin_samples <- trimws(as.character(clinical[[sample_col]]))
   overlap <- intersect(expr_samples, clin_samples)
   if (length(overlap) == 0) {
     return(list(ok = FALSE, message = "No overlapping sample IDs between expression and clinical."))

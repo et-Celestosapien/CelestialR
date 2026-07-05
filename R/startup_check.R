@@ -66,23 +66,23 @@ run_startup_check <- function(app_root = detect_app_root()) {
 blocking_health_ui <- function(health) {
   missing <- health$critical_missing
   cmds <- health$install_commands
-  fluidPage(
-    tags$head(tags$title("OncoDash R — Startup Error")),
-    div(
+  shiny::fluidPage(
+    shiny::tags$head(shiny::tags$title("OncoDash R — Startup Error")),
+    shiny::div(
       style = "max-width:700px; margin:60px auto; font-family:Inter,sans-serif;",
-      h2("OncoDash R cannot start"),
-      p("Critical packages are missing. Install them and restart the app."),
+      shiny::h2("OncoDash R cannot start"),
+      shiny::p("Critical packages are missing. Install them and restart the app."),
       if (!health$r_version_ok) {
-        p(style = "color:#ef4444;", "R version 4.1+ required. Current: ", health$r_version)
+        shiny::p(style = "color:#ef4444;", "R version 4.1+ required. Current: ", health$r_version)
       },
-      tags$ul(lapply(missing, function(m) tags$li(tags$code(m)))),
+      shiny::tags$ul(lapply(missing, function(m) shiny::tags$li(shiny::tags$code(m)))),
       if (length(cmds) > 0) {
-        tagList(
-          h4("Install commands"),
-          tags$pre(paste(cmds, collapse = "\n"))
+        shiny::tagList(
+          shiny::h4("Install commands"),
+          shiny::tags$pre(paste(cmds, collapse = "\n"))
         )
       },
-      p(tags$small("Set ONCODASH_ALLOW_INSTALL=true for development auto-install."))
+      shiny::p(shiny::tags$small("Set ONCODASH_ALLOW_INSTALL=true for development auto-install."))
     )
   )
 }

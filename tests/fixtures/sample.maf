@@ -1,0 +1,11 @@
+Hugo_Symbol	Variant_Classification	Variant_Type	Tumor_Sample_Barcode	Chromosome	Start_position	End_position	Reference_Allele	Tumor_Seq_Allele1	Tumor_Seq_Allele2
+TP53	Missense_Mutation	SNP	SAMPLE1	17	7577120	7577120	G	A	A
+KRAS	Missense_Mutation	SNP	SAMPLE1	12	25398284	25398284	C	T	T
+TP53	Nonsense_Mutation	SNP	SAMPLE2	17	7577120	7577120	G	T	T
+PIK3CA	Missense_Mutation	SNP	SAMPLE2	3	178936091	178936091	G	A	A
+APC	Frame_Shift_Del	DEL	SAMPLE3	5	112175652	112175652	G	-	-
+BRAF	Missense_Mutation	SNP	SAMPLE3	7	140453136	140453136	C	T	T
+EGFR	In_Frame_Del	DEL	SAMPLE4	7	55242465	55242466	GA	G	G
+PTEN	Nonsense_Mutation	SNP	SAMPLE4	10	89692905	89692905	C	T	T
+MYC	Missense_Mutation	SNP	SAMPLE5	8	128748315	128748315	G	A	A
+RB1	Frame_Shift_Ins	INS	SAMPLE5	13	48941566	48941566	-	A	A

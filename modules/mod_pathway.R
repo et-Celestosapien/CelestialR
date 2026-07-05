@@ -38,15 +38,14 @@ pathwayServer <- function(id, genomic_store, current_theme) {
         return(genomic_store$gmt)
       }
       if (!pkg_available("msigdbr")) return(NULL)
-      if (input$pathway_collection == "H") {
-        msigdbr::msigdbr(species = "Homo sapiens", category = "H") %>%
-          split(.$gs_name, .$gene_symbol) %>%
-          lapply(unique)
-      } else {
-        msigdbr::msigdbr(species = "Homo sapiens", category = "C2") %>%
-          split(.$gs_name, .$gene_symbol) %>%
-          lapply(unique)
+      msig_fn <- function(collection) {
+        tryCatch(
+          msigdbr::msigdbr(species = "Homo sapiens", collection = collection),
+          error = function(e) msigdbr::msigdbr(species = "Homo sapiens", category = collection)
+        )
       }
+      msig <- msig_fn(if (input$pathway_collection == "H") "H" else "C2")
+      split(msig$gene_symbol, msig$gs_name) %>% lapply(unique)
     })
 
     pathway_results <- reactive({

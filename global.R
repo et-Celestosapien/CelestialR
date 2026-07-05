@@ -115,6 +115,55 @@ plot_controls <- function(ns, id, label = "Plot") {
   )
 }
 
+#' Manuscript-ready narrative panel with copy-to-clipboard
+manuscript_panel <- function(ns, id, title = "Results text for your manuscript") {
+  tags$div(
+    class = "manuscript-panel",
+    tags$div(
+      class = "manuscript-panel-header",
+      tags$span(class = "manuscript-panel-title", icon("file-alt"), " ", title),
+      tags$div(class = "manuscript-panel-actions",
+        downloadButton(ns(paste0("dl_ms_", id)), "Download .txt",
+                       class = "btn-info btn-xs"),
+        actionButton(ns(paste0("copy_ms_", id)), "Copy",
+                     class = "btn-secondary btn-xs",
+                     icon = icon("copy"),
+                     onclick = sprintf("copyManuscriptText('%s')", ns(paste0("ms_text_", id))))
+      )
+    ),
+    tags$div(
+      id = ns(paste0("ms_text_", id)),
+      class = "manuscript-narrative",
+      uiOutput(ns(paste0("ms_render_", id)))
+    )
+  )
+}
+
+#' Render plain-text manuscript content inside a panel
+render_manuscript_text <- function(output, id, text_reactive) {
+  output[[paste0("ms_render_", id)]] <- renderUI({
+    txt <- text_reactive()
+    if (is.null(txt) || !nzchar(trimws(txt))) {
+      return(tags$p(class = "text-muted", "No narrative available."))
+    }
+    tags$p(class = "manuscript-prose", txt)
+  })
+}
+
+#' Wire manuscript panel render + txt download
+bind_manuscript_panel <- function(output, id, text_reactive,
+                                  filename = "manuscript_results.txt") {
+  render_manuscript_text(output, id, text_reactive)
+  output[[paste0("dl_ms_", id)]] <- downloadHandler(
+    filename = function() filename,
+    content = function(file) {
+      txt <- text_reactive()
+      if (is.null(txt)) txt <- ""
+      writeLines(enc2utf8(txt), file, useBytes = TRUE)
+    }
+  )
+}
+
 #' Get active theme colors
 get_theme_colors <- function(theme = "light") {
   # Robust check for theme selection
@@ -219,6 +268,176 @@ add_median_labels <- function(surv_plot, fit, label_prefix = "", show_ci = FALSE
       )
   }
   return(surv_plot)
+}
+
+#' Proportional risk-table height from stratum count
+km_auto_risk_height <- function(n_strata) {
+  n <- max(1L, as.integer(n_strata))
+  min(0.55, max(0.18, 0.12 + 0.09 * n))
+}
+
+#' Resolve risk-table height (auto or manual override)
+km_resolve_risk_height <- function(auto, manual, n_strata) {
+  if (isTRUE(auto)) {
+    km_auto_risk_height(n_strata)
+  } else {
+    manual %||% km_auto_risk_height(n_strata)
+  }
+}
+
+#' Time breaks for risk-table grid lines
+km_time_breaks <- function(x_max, interval, xlim = NULL) {
+  upper <- if (!is.null(xlim) && length(xlim) >= 2L) xlim[2] else x_max
+  if (!is.finite(upper) || upper <= 0) upper <- 60
+  interval <- max(1, as.numeric(interval %||% 12))
+  seq(0, upper, by = interval)
+}
+
+#' Extract risk-table rows from a survfit object
+km_risk_table_data <- function(fit, time_breaks, table_type = "absolute") {
+  sm <- summary(fit, times = time_breaks, extend = TRUE)
+  df <- data.frame(
+    time = sm$time,
+    n.risk = sm$n.risk,
+    n.event = sm$n.event,
+    n.censor = sm$n.censor,
+    surv = sm$surv,
+    lower = sm$lower,
+    upper = sm$upper,
+    stringsAsFactors = FALSE
+  )
+  if (!is.null(sm$strata)) {
+    df$strata <- sub("^.*=", "", sm$strata)
+  } else {
+    df$strata <- "All"
+  }
+
+  df <- dplyr::group_by(df, .data$strata)
+  df <- dplyr::arrange(df, .data$time)
+  df <- dplyr::mutate(
+    df,
+    cum.n.event = cumsum(.data$n.event),
+    cum.n.censor = cumsum(.data$n.censor),
+    strata_size = .data$n.risk[1L]
+  )
+  df <- dplyr::ungroup(df)
+
+  fmt_pct_surv <- function(x) sprintf("%.0f%%", x * 100)
+  fmt_pct_risk <- function(n, denom) sprintf("%.0f%%", 100 * n / denom)
+  fmt_ci <- function(lo, hi) {
+    paste0(
+      "[",
+      ifelse(is.na(lo), "NA", sprintf("%.0f", lo * 100)),
+      "-",
+      ifelse(is.na(hi), "NA", sprintf("%.0f", hi * 100)),
+      "%]"
+    )
+  }
+
+  df$label <- switch(
+    table_type,
+    "absolute" = as.character(df$n.risk),
+    "percentage" = fmt_pct_risk(df$n.risk, df$strata_size),
+    "nrisk_pct" = paste0(df$n.risk, " (", fmt_pct_surv(df$surv), ")"),
+    "nrisk_ci" = paste0(df$n.risk, " ", fmt_ci(df$lower, df$upper)),
+    "pct_ci" = paste0(fmt_pct_surv(df$surv), " ", fmt_ci(df$lower, df$upper)),
+    "nrisk_cumcensor" = paste0(df$n.risk, " (", df$cum.n.censor, ")"),
+    "nrisk_cumevents" = paste0(df$n.risk, " (", df$cum.n.event, ")"),
+    as.character(df$n.risk)
+  )
+  df
+}
+
+#' Theme for survminer risk table (L-shaped axes, matches app theme)
+km_table_theme <- function(theme = "light", border_width = 1.2) {
+  colors <- get_theme_colors(theme)
+  theme_oncodash(theme, show_grid = FALSE) +
+    theme(
+      axis.line.x = element_line(colour = colors$text, linewidth = border_width),
+      axis.line.y = element_line(colour = colors$text, linewidth = border_width),
+      axis.ticks = element_line(colour = colors$text, linewidth = border_width * 0.75),
+      axis.text = element_text(colour = colors$text, face = "bold"),
+      axis.title.x = element_text(colour = colors$text, face = "bold"),
+      legend.position = "none",
+      panel.grid = element_blank()
+    )
+}
+
+#' Patch survminer risk-table cell labels (CI / percentage overlays)
+km_patch_risk_table_labels <- function(table_gg, fit, table_type, time_breaks) {
+  if (is.null(table_gg) || !table_type %in% c("nrisk_pct", "nrisk_ci", "pct_ci")) {
+    return(table_gg)
+  }
+
+  labels_df <- km_risk_table_data(fit, time_breaks, table_type)
+  tbl <- table_gg$data
+  if (is.null(tbl) || nrow(tbl) == 0 || !"llabels" %in% names(tbl)) return(table_gg)
+
+  merged <- if ("strata" %in% names(tbl)) {
+    merge(tbl, labels_df[, c("strata", "time", "label")], by = c("strata", "time"), sort = FALSE)
+  } else {
+    merge(tbl, labels_df[, c("time", "label")], by = "time", sort = FALSE)
+  }
+
+  ord <- if ("strata" %in% names(tbl)) {
+    match(paste(tbl$strata, tbl$time), paste(merged$strata, merged$time))
+  } else {
+    match(tbl$time, merged$time)
+  }
+  tbl$llabels <- merged$label[ord]
+  table_gg$data <- tbl
+
+  if (length(table_gg$layers) >= 1L && !is.null(table_gg$layers[[1L]]$data)) {
+    layer_data <- table_gg$layers[[1L]]$data
+    layer_ord <- if ("strata" %in% names(layer_data)) {
+      match(paste(layer_data$strata, layer_data$time), paste(tbl$strata, tbl$time))
+    } else {
+      match(layer_data$time, tbl$time)
+    }
+    layer_data$llabels <- tbl$llabels[layer_ord]
+    table_gg$layers[[1L]]$data <- layer_data
+  }
+
+  table_gg
+}
+
+#' P-value annotation coordinates for KM plots
+km_pval_coord <- function(position, x_max) {
+  x_max <- if (is.finite(x_max) && x_max > 0) x_max else 60
+  switch(position,
+    "Top-left" = c(x_max * 0.05, 0.95),
+    "Top-center" = c(x_max * 0.45, 0.95),
+    "Top-right" = c(x_max * 0.75, 0.95),
+    "Bottom-left" = c(x_max * 0.05, 0.15),
+    c(x_max * 0.75, 0.95)
+  )
+}
+
+#' Bold axis styling for KM survival plots
+km_style_km_axes <- function(plot, line_width = 1.2) {
+  if (is.null(plot)) return(plot)
+  plot +
+    theme(
+      axis.line = element_line(colour = "black", linewidth = line_width),
+      axis.line.x = element_line(colour = "black", linewidth = line_width),
+      axis.line.y = element_line(colour = "black", linewidth = line_width),
+      axis.ticks = element_line(colour = "black", linewidth = line_width * 0.75),
+      axis.ticks.length = unit(0.15, "cm")
+    )
+}
+
+
+#' Add a prominent bold p-value annotation to a KM plot
+km_add_pval_annotation <- function(plot, label, position, x_max, size = 6) {
+  if (is.null(plot) || is.null(label) || !nzchar(label)) return(plot)
+  coords <- km_pval_coord(position, x_max)
+  plot +
+    ggplot2::annotate(
+      "text",
+      x = coords[1], y = coords[2],
+      label = label, size = size,
+      fontface = "bold", hjust = 0
+    )
 }
 
 #' Custom forest plot for Cox/Logistic regression

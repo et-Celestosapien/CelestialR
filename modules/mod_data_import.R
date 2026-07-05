@@ -18,7 +18,11 @@ dataImportUI <- function(id) {
       ),
       box(
         title = "Variable Inspector", status = "primary", width = 8,
-        withSpinner(DT::dataTableOutput(ns("var_inspector")), type = 6, color = "#7c3aed")
+        table_controls(ns, "var_inspector"),
+        div(
+          id = ns("cont_var_inspector"),
+          withSpinner(gt_output(ns("var_inspector")), type = 6, color = "#7c3aed")
+        )
       )
     ),
     fluidRow(
@@ -31,7 +35,14 @@ dataImportUI <- function(id) {
     fluidRow(
       box(
         title = "Missing Data Summary", status = "warning", width = 12,
-        collapsible = TRUE, collapsed = TRUE,
+        collapsible = TRUE,
+        uiOutput(ns("missing_summary")),
+        table_controls(ns, "missing_table"),
+        div(
+          id = ns("cont_missing_table"),
+          withSpinner(gt_output(ns("missing_table")), type = 6, color = "#7c3aed")
+        ),
+        hr(),
         withSpinner(plotOutput(ns("missing_plot"), height = "350px"), type = 6, color = "#7c3aed")
       )
     ),
@@ -53,11 +64,10 @@ dataImportUI <- function(id) {
   )
 }
 
-dataImportServer <- function(id) {
+dataImportServer <- function(id, active_dataset = NULL) {
   moduleServer(id, function(input, output, session) {
     ns <- session$ns
 
-    # Reactive: raw dataset
     raw_data <- reactive({
       req(input$dataFile)
       ext <- tolower(tools::file_ext(input$dataFile$name))
@@ -87,7 +97,6 @@ dataImportServer <- function(id) {
       })
     })
 
-    # Reactive: working dataset (with type changes applied)
     type_log <- reactiveVal(character(0))
     working_data <- reactiveVal(NULL)
 
@@ -96,101 +105,159 @@ dataImportServer <- function(id) {
       working_data(raw_data())
     })
 
-    # Dataset summary card
-    output$dataset_summary <- renderUI({
-      req(working_data())
-      df <- working_data()
-      n_complete <- sum(complete.cases(df))
-      n_missing <- sum(!complete.cases(df))
-      pct_complete <- round(n_complete / nrow(df) * 100, 1)
+    display_data <- reactive({
+      if (!is.null(active_dataset)) {
+        ad <- tryCatch(active_dataset(), error = function(e) NULL)
+        if (!is.null(ad)) return(as.data.frame(ad))
+      }
+      wd <- working_data()
+      if (!is.null(wd)) as.data.frame(wd) else NULL
+    })
 
+    output$dataset_summary <- renderUI({
+      df <- display_data()
+      if (is.null(df)) {
+        return(tags$div(
+          class = "text-muted",
+          style = "padding: 12px;",
+          icon("info-circle"), " Upload a dataset to see summary statistics."
+        ))
+      }
+
+      miss <- summarize_missing(df)
       tagList(
         tags$div(
           style = "background: linear-gradient(135deg, #7c3aed, #5b21b6); color:white; padding:14px; border-radius:8px;",
           tags$h4(icon("database"), " Dataset Summary", style = "margin-top:0; color:white;"),
           tags$table(style = "width:100%; color:white; font-size:13px;",
-            tags$tr(tags$td(tags$b("Observations:")), tags$td(format(nrow(df), big.mark = ","))),
-            tags$tr(tags$td(tags$b("Variables:")), tags$td(ncol(df))),
-            tags$tr(tags$td(tags$b("Complete cases:")), tags$td(paste0(n_complete, " (", pct_complete, "%)"))),
-            tags$tr(tags$td(tags$b("Missing rows:")), tags$td(n_missing))
+            tags$tr(tags$td(tags$b("Observations:")), tags$td(format(miss$n, big.mark = ","))),
+            tags$tr(tags$td(tags$b("Variables:")), tags$td(miss$n_vars)),
+            tags$tr(tags$td(tags$b("Complete cases:")),
+                    tags$td(paste0(miss$n_complete, " (", miss$pct_complete, "%)"))),
+            tags$tr(tags$td(tags$b("Rows with missing:")), tags$td(miss$n_incomplete))
           )
         )
       )
     })
 
-    # Variable inspector table
-    output$var_inspector <- DT::renderDataTable({
-      req(working_data())
-      df <- working_data()
-
-      var_info <- data.frame(
-        Variable = names(df),
-        Type = sapply(df, function(x) {
-          if (is.factor(x)) "Factor"
-          else if (is.numeric(x)) "Numeric"
-          else if (is.character(x)) "Character"
-          else if (inherits(x, "Date") || inherits(x, "POSIXt")) "Date"
-          else class(x)[1]
-        }),
-        Missing = sapply(df, function(x) sum(is.na(x))),
-        Missing_Pct = sapply(df, function(x) round(sum(is.na(x)) / length(x) * 100, 1)),
-        Unique = sapply(df, function(x) length(unique(na.omit(x)))),
-        Sample = sapply(df, function(x) {
-          vals <- na.omit(unique(x))
-          paste(head(vals, 4), collapse = ", ")
-        }),
-        stringsAsFactors = FALSE
+    output$var_inspector <- render_gt({
+      df <- display_data()
+      validate(
+        need(!is.null(df), "Upload a dataset using the file chooser to inspect variables.")
       )
-      names(var_info)[4] <- "Missing %"
 
-      DT::datatable(var_info, rownames = FALSE,
-                    options = list(pageLength = 15, scrollX = TRUE,
-                                  dom = 'frtip'),
-                    class = "compact stripe hover")
+      inspect_variables(df) %>%
+        gt() %>%
+        tab_header(title = "Variable Inspector") %>%
+        fmt_number(columns = c(Missing, Unique), decimals = 0) %>%
+        fmt_number(columns = `Missing %`, decimals = 1) %>%
+        tab_options(table.width = pct(100))
     })
 
-    # Data preview
     output$data_preview <- DT::renderDataTable({
-      req(working_data())
-      DT::datatable(working_data(), rownames = FALSE,
-                    options = list(pageLength = 20, scrollX = TRUE,
-                                  dom = 'lfrtip'),
+      df <- display_data()
+      validate(
+        need(!is.null(df), "Upload a dataset to preview rows.")
+      )
+      DT::datatable(df, rownames = FALSE,
+                    options = list(
+                      pageLength = 20, scrollX = TRUE, dom = "lfrtip",
+                      columnDefs = list(list(className = "dt-nowrap", targets = "_all"))
+                    ),
                     class = "compact stripe hover")
     })
 
-    # Missing data plot
-    output$missing_plot <- renderPlot({
-      req(working_data())
-      df <- working_data()
-      miss_df <- data.frame(
-        Variable = names(df),
-        Count = sapply(df, function(x) sum(is.na(x))),
-        stringsAsFactors = FALSE
-      )
-      miss_df <- miss_df[miss_df$Count > 0, ]
-
-      if (nrow(miss_df) == 0) {
-        plot.new()
-        text(0.5, 0.5, "No missing data detected!", cex = 1.5, col = "#10b981")
-        return()
+    output$missing_summary <- renderUI({
+      df <- display_data()
+      if (is.null(df)) {
+        return(tags$p(class = "text-muted",
+                      icon("info-circle"),
+                      " Upload a dataset to review missing values."))
       }
 
-      miss_df <- miss_df[order(miss_df$Count, decreasing = TRUE), ]
-      miss_df$Variable <- factor(miss_df$Variable, levels = rev(miss_df$Variable))
-      miss_df$Pct <- round(miss_df$Count / nrow(df) * 100, 1)
-
-      ggplot(miss_df, aes(x = Variable, y = Count)) +
-        geom_col(fill = "#7c3aed", alpha = 0.85) +
-        geom_text(aes(label = paste0(Pct, "%")), hjust = -0.2, size = 3.5, color = "#5b21b6") +
-        coord_flip() +
-        labs(title = "Missing Values per Variable",
-             x = NULL, y = "Count of Missing Values") +
-        theme_oncodash() +
-        theme(panel.grid.major.y = element_blank(),
-              panel.grid.major.x = element_line(color = "#f3f4f6"))
+      miss <- summarize_missing(df)
+      vars_with_miss <- sum(miss$by_variable$Missing > 0L)
+      tags$div(
+        class = "missing-overview",
+        style = "margin-bottom: 12px;",
+        fluidRow(
+          column(3, tags$div(class = "small-box bg-purple",
+                             tags$div(class = "inner",
+                                      tags$h3(format(miss$n, big.mark = ",")),
+                                      tags$p("Total rows")),
+                             tags$div(class = "icon", icon("database")))),
+          column(3, tags$div(class = "small-box bg-green",
+                             tags$div(class = "inner",
+                                      tags$h3(paste0(miss$pct_complete, "%")),
+                                      tags$p("Complete cases")),
+                             tags$div(class = "icon", icon("check-circle")))),
+          column(3, tags$div(class = "small-box bg-yellow",
+                             tags$div(class = "inner",
+                                      tags$h3(format(miss$n_incomplete, big.mark = ",")),
+                                      tags$p("Rows with any missing")),
+                             tags$div(class = "icon", icon("exclamation-triangle")))),
+          column(3, tags$div(class = "small-box bg-red",
+                             tags$div(class = "inner",
+                                      tags$h3(vars_with_miss),
+                                      tags$p("Variables with missing")),
+                             tags$div(class = "icon", icon("chart-bar"))))
+        )
+      )
     })
 
-    # Variable type change UI
+    output$missing_table <- render_gt({
+      df <- display_data()
+      validate(
+        need(!is.null(df), "Upload a dataset to review missing values.")
+      )
+
+      miss <- summarize_missing(df)
+      miss$by_variable %>%
+        gt() %>%
+        tab_header(title = "Missing Values by Variable") %>%
+        fmt_number(columns = c(Missing, Present), decimals = 0) %>%
+        fmt_number(columns = `Missing %`, decimals = 1) %>%
+        tab_options(table.width = pct(100))
+    })
+
+    output$missing_plot <- renderPlot({
+      df <- display_data()
+      validate(
+        need(!is.null(df), "Upload a dataset to review missing values.")
+      )
+
+      miss <- summarize_missing(df)
+      miss_df <- miss$by_variable
+      miss_df <- miss_df[miss_df$Missing > 0L, , drop = FALSE]
+
+      if (nrow(miss_df) == 0L) {
+        plot.new()
+        text(0.5, 0.5, "No missing data detected!", cex = 1.5, col = "#10b981")
+        return(invisible(NULL))
+      }
+
+      miss_df <- miss_df[order(miss_df$Missing, decreasing = TRUE), , drop = FALSE]
+      miss_df$Variable <- factor(miss_df$Variable, levels = rev(miss_df$Variable))
+
+      ggplot(miss_df, aes(x = Variable, y = Missing)) +
+        geom_col(fill = "#7c3aed", alpha = 0.85) +
+        geom_text(aes(label = paste0(`Missing %`, "%")), hjust = -0.2, size = 3.5, color = "#5b21b6") +
+        coord_flip() +
+        labs(
+          title = "Missing Values per Variable",
+          subtitle = paste0(
+            format(miss$n_complete, big.mark = ","), " complete cases of ",
+            format(miss$n, big.mark = ","), " rows"
+          ),
+          x = NULL, y = "Count of Missing Values"
+        ) +
+        theme_oncodash() +
+        theme(
+          panel.grid.major.y = element_blank(),
+          panel.grid.major.x = element_line(color = "#f3f4f6")
+        )
+    })
+
     output$type_var_select <- renderUI({
       req(working_data())
       selectInput(ns("type_target_var"), "Select Variable:",
@@ -230,7 +297,29 @@ dataImportServer <- function(id) {
       else cat(paste(type_log(), collapse = "\n"))
     })
 
-    # Return working dataset for other modules
+    output$dl_tbl_var_inspector <- downloadHandler(
+      filename = function() "variable_inspector.csv",
+      content = function(file) {
+        df <- display_data()
+        req(df)
+        write.csv(inspect_variables(df), file, row.names = FALSE)
+      }
+    )
+
+    output$dl_tbl_missing_table <- downloadHandler(
+      filename = function() "missing_data_summary.csv",
+      content = function(file) {
+        df <- display_data()
+        req(df)
+        write.csv(summarize_missing(df)$by_variable, file, row.names = FALSE)
+      }
+    )
+
+    outputOptions(output, "var_inspector", suspendWhenHidden = FALSE)
+    outputOptions(output, "missing_table", suspendWhenHidden = FALSE)
+    outputOptions(output, "missing_plot", suspendWhenHidden = FALSE)
+    outputOptions(output, "data_preview", suspendWhenHidden = FALSE)
+
     return(reactive({ working_data() }))
   })
 }

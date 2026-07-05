@@ -29,7 +29,9 @@ rmstUI <- function(id) {
         box(
           title = "RMST Results", status = "primary", width = 12,
           withSpinner(gt_output(ns("rmst_table")), type = 6, color = "#7c3aed"),
-          uiOutput(ns("rmst_interpretation"))
+          uiOutput(ns("rmst_interpretation")),
+          hr(),
+          manuscript_panel(ns, "rmst_main", "Results text for your manuscript")
         ),
         box(
           title = "RMST Comparison", status = "success", width = 12,
@@ -93,98 +95,92 @@ rmstServer <- function(id, dataset, current_theme) {
       df
     })
 
-    # RMST table
-    output$rmst_table <- render_gt({
+    rmst_result <- reactive({
       req(rmst_data(), pkg_available("survRM2"), input$tau)
       df <- rmst_data()
+      grp_levels <- levels(df$group)
+      validate(need(length(grp_levels) == 2, "RMST comparison requires exactly 2 groups."))
+      arm <- ifelse(df$group == grp_levels[2], 1, 0)
+      tryCatch(
+        survRM2::rmst2(df$time, df$event, arm, tau = input$tau),
+        error = function(e) NULL
+      )
+    })
 
-      tryCatch({
-        # Ensure binary group
-        grp_levels <- levels(df$group)
-        validate(need(length(grp_levels) == 2, "RMST comparison requires exactly 2 groups."))
+    # RMST table
+    output$rmst_table <- render_gt({
+      req(rmst_result())
+      result <- rmst_result()
+      df <- rmst_data()
+      grp_levels <- levels(df$group)
+      rmst1 <- result$RMST.arm0
+      rmst2 <- result$RMST.arm1
 
-        arm <- ifelse(df$group == grp_levels[2], 1, 0)
-        result <- survRM2::rmst2(df$time, df$event, arm, tau = input$tau)
-
-        # Extract RMST per group
-        rmst1 <- result$RMST.arm0
-        rmst2 <- result$RMST.arm1
-
-        data.frame(
-          Group = c(grp_levels[1], grp_levels[2]),
-          RMST = round(c(rmst1$rmst["Est."], rmst2$rmst["Est."]), 2),
-          SE = round(c(rmst1$rmst["se"], rmst2$rmst["se"]), 3),
-          Lower_CI = round(c(rmst1$rmst["lower .95"], rmst2$rmst["lower .95"]), 2),
-          Upper_CI = round(c(rmst1$rmst["upper .95"], rmst2$rmst["upper .95"]), 2),
-          stringsAsFactors = FALSE
-        ) %>%
-          gt() %>%
-          tab_header(title = paste0("RMST up to \u03C4 = ", input$tau, " months")) %>%
-          cols_label(Lower_CI = "Lower 95% CI", Upper_CI = "Upper 95% CI") %>%
-          tab_options(table.width = pct(80))
-      }, error = function(e) data.frame(Error = e$message) %>% gt())
+      data.frame(
+        Group = c(grp_levels[1], grp_levels[2]),
+        RMST = round(c(rmst1$rmst["Est."], rmst2$rmst["Est."]), 2),
+        SE = round(c(rmst1$rmst["se"], rmst2$rmst["se"]), 3),
+        Lower_CI = round(c(rmst1$rmst["lower .95"], rmst2$rmst["lower .95"]), 2),
+        Upper_CI = round(c(rmst1$rmst["upper .95"], rmst2$rmst["upper .95"]), 2),
+        stringsAsFactors = FALSE
+      ) %>%
+        gt() %>%
+        tab_header(title = paste0("RMST up to \u03C4 = ", input$tau, " months")) %>%
+        cols_label(Lower_CI = "Lower 95% CI", Upper_CI = "Upper 95% CI") %>%
+        tab_options(table.width = pct(80))
     })
 
     # RMST comparison
     output$rmst_comparison <- render_gt({
-      req(rmst_data(), pkg_available("survRM2"), input$tau)
+      req(rmst_result())
+      result <- rmst_result()
       df <- rmst_data()
+      grp_levels <- levels(df$group)
 
-      tryCatch({
-        grp_levels <- levels(df$group)
-        validate(need(length(grp_levels) == 2, "Need exactly 2 groups."))
+      diff_est <- result$unadjusted.result[1, ]
+      ratio_est <- result$unadjusted.result[2, ]
+      rmtl_est <- result$unadjusted.result[3, ]
 
-        arm <- ifelse(df$group == grp_levels[2], 1, 0)
-        result <- survRM2::rmst2(df$time, df$event, arm, tau = input$tau)
-
-        diff_est <- result$unadjusted.result[1, ]
-        ratio_est <- result$unadjusted.result[2, ]
-        rmtl_est <- result$unadjusted.result[3, ]
-
-        data.frame(
-          Measure = c(
-            paste0("RMST Difference (", grp_levels[2], " - ", grp_levels[1], ")"),
-            paste0("RMST Ratio (", grp_levels[2], " / ", grp_levels[1], ")"),
-            paste0("RMTL Ratio (", grp_levels[2], " / ", grp_levels[1], ")")
-          ),
-          Estimate = round(c(diff_est[1], ratio_est[1], rmtl_est[1]), 3),
-          Lower_CI = round(c(diff_est[2], ratio_est[2], rmtl_est[2]), 3),
-          Upper_CI = round(c(diff_est[3], ratio_est[3], rmtl_est[3]), 3),
-          p_value = c(format_pval(diff_est[4]), format_pval(ratio_est[4]), format_pval(rmtl_est[4])),
-          stringsAsFactors = FALSE
-        ) %>%
-          gt() %>%
-          tab_header(title = "RMST Comparison") %>%
-          cols_label(Lower_CI = "Lower 95% CI", Upper_CI = "Upper 95% CI", p_value = "p-value") %>%
-          tab_options(table.width = pct(90))
-      }, error = function(e) data.frame(Error = e$message) %>% gt())
+      data.frame(
+        Measure = c(
+          paste0("RMST Difference (", grp_levels[2], " - ", grp_levels[1], ")"),
+          paste0("RMST Ratio (", grp_levels[2], " / ", grp_levels[1], ")"),
+          paste0("RMTL Ratio (", grp_levels[2], " / ", grp_levels[1], ")")
+        ),
+        Estimate = round(c(diff_est[1], ratio_est[1], rmtl_est[1]), 3),
+        Lower_CI = round(c(diff_est[2], ratio_est[2], rmtl_est[2]), 3),
+        Upper_CI = round(c(diff_est[3], ratio_est[3], rmtl_est[3]), 3),
+        p_value = c(format_pval(diff_est[4]), format_pval(ratio_est[4]), format_pval(rmtl_est[4])),
+        stringsAsFactors = FALSE
+      ) %>%
+        gt() %>%
+        tab_header(title = "RMST Comparison") %>%
+        cols_label(Lower_CI = "Lower 95% CI", Upper_CI = "Upper 95% CI", p_value = "p-value") %>%
+        tab_options(table.width = pct(90))
     })
 
     # RMST interpretation
     output$rmst_interpretation <- renderUI({
-      req(rmst_data(), pkg_available("survRM2"), input$tau)
+      req(rmst_result())
+      result <- rmst_result()
       df <- rmst_data()
-      tryCatch({
-        grp_levels <- levels(df$group)
-        if (length(grp_levels) != 2) return(NULL)
-        arm <- ifelse(df$group == grp_levels[2], 1, 0)
-        result <- survRM2::rmst2(df$time, df$event, arm, tau = input$tau)
+      grp_levels <- levels(df$group)
+      if (length(grp_levels) != 2) return(NULL)
 
-        diff_val <- result$unadjusted.result[1, 1]
-        diff_p <- result$unadjusted.result[1, 4]
+      diff_val <- result$unadjusted.result[1, 1]
+      diff_p <- result$unadjusted.result[1, 4]
 
-        direction <- if (diff_val > 0) paste0("'", grp_levels[2], "' lived longer")
-                     else paste0("'", grp_levels[1], "' lived longer")
+      direction <- if (diff_val > 0) paste0("'", grp_levels[2], "' lived longer")
+                   else paste0("'", grp_levels[1], "' lived longer")
 
-        interpretation_box(
-          paste0("Within ", input$tau, " months, ", direction,
-                 " by an average of ", round(abs(diff_val), 1), " months ",
-                 "(p = ", format_pval(diff_p), "). ",
-                 if (diff_p < 0.05) "This difference is statistically significant."
-                 else "This difference is NOT statistically significant."),
-          type = if (diff_p < 0.05) "success" else "info"
-        )
-      }, error = function(e) NULL)
+      interpretation_box(
+        paste0("Within ", input$tau, " months, ", direction,
+               " by an average of ", round(abs(diff_val), 1), " months ",
+               "(p = ", format_pval(diff_p), "). ",
+               if (diff_p < 0.05) "This difference is statistically significant."
+               else "This difference is NOT statistically significant."),
+        type = if (diff_p < 0.05) "success" else "info"
+      )
     })
 
     # RMST plot (KM with shaded area)
@@ -214,12 +210,17 @@ rmstServer <- function(id, dataset, current_theme) {
     output$download_results <- downloadHandler(
       filename = function() paste0("rmst_tau", input$tau, ".txt"),
       content = function(file) {
-        df <- rmst_data()
-        grp_levels <- levels(df$group)
-        arm <- ifelse(df$group == grp_levels[2], 1, 0)
-        result <- survRM2::rmst2(df$time, df$event, arm, tau = input$tau)
-        capture.output(print(result), file = file)
+        capture.output(print(rmst_result()), file = file)
       }
     )
+
+    bind_manuscript_panel(output, "rmst_main", reactive({
+      req(rmst_result(), rmst_data())
+      rmst_manuscript(
+        result = rmst_result(),
+        grp_levels = levels(rmst_data()$group),
+        tau = input$tau
+      )
+    }), "rmst_manuscript.txt")
   })
 }

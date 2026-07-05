@@ -1,0 +1,46 @@
+.git
+.gitignore
+.vscode
+.idea
+
+# Local renv library (packages are installed during image build)
+renv/library/
+renv/local/
+renv/cellar/
+renv/lock/
+renv/sandbox/
+renv/staging/
+renv/python/
+
+# R session artifacts
+.Rhistory
+.RData
+.Ruserdata
+.Renviron
+.Renviron.local
+.Rprofile.local
+*.Rproj
+.Rproj.user/
+
+# Logs and deployment artifacts
+*.log
+logs/
+rsconnect/
+
+# OS / IDE noise
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Local data (test fixtures are copied via explicit COPY in Dockerfile if needed)
+*.csv
+!tests/fixtures/*.csv
+*.xlsx
+*.xls
+*.sav
+*.dta
+*.rds
+*.tsv
+!tests/fixtures/*.tsv
+*.maf
+!tests/fixtures/*.maf

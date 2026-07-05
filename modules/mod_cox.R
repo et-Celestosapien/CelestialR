@@ -80,6 +80,10 @@ coxUI <- function(id) {
               gt_output(ns("vif_table"))
             )
           )
+        ),
+        box(
+          title = "Manuscript Results", status = "success", width = 12,
+          manuscript_panel(ns, "cox_main", "Results text for your manuscript")
         )
       )
     )
@@ -257,5 +261,17 @@ coxServer <- function(id, dataset, current_theme) {
         ggsave(file, p, width = 10, height = 8)
       }
     )
+
+    cox_manuscript_text <- reactive({
+      req(cox_df())
+      cox_batch_manuscript(
+        uni_fits = if (length(input$uni_vars %||% character(0)) > 0) uni_fits() else NULL,
+        uni_vars = input$uni_vars,
+        multi_fit = if (length(input$multi_vars %||% character(0)) > 0) multi_fit() else NULL,
+        show_concordance = isTRUE(input$show_concordance)
+      )
+    }) %>% bindEvent(input$run_analysis, ignoreNULL = FALSE)
+
+    bind_manuscript_panel(output, "cox_main", cox_manuscript_text, "cox_regression_manuscript.txt")
   })
 }

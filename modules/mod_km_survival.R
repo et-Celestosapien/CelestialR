@@ -8,6 +8,50 @@ library(survival)
 library(survminer)
 library(gt)
 
+km_palette_presets <- function() {
+  list(
+    "OncoDash (default)" = onco_palette,
+    "Nature" = c("#E64B35", "#4DBBD5", "#00A087", "#3C5488", "#F39B7F", "#8491B4"),
+    "Lancet" = c("#00468B", "#ED0000", "#42B540", "#0099B4", "#925E9F", "#FDAF91"),
+    "Colorblind-safe" = c("#0072B2", "#D55E00", "#009E73", "#CC79A7", "#F0E442", "#56B4E9"),
+    "Greyscale" = grey.colors(8, start = 0.15, end = 0.85)
+  )
+}
+
+km_resolve_palette <- function(preset, custom_colors = NULL, n = 1L) {
+  presets <- km_palette_presets()
+  if (identical(preset, "Custom") && length(custom_colors) > 0) {
+    cols <- custom_colors[!is.na(custom_colors) & nzchar(custom_colors)]
+    if (length(cols) > 0) return(cols)
+  }
+  chosen <- presets[[preset]] %||% onco_palette
+  if (length(chosen) < n) chosen <- rep(chosen, length.out = n)
+  chosen[seq_len(n)]
+}
+
+km_can_compare <- function(stratified, n_strata) {
+  isTRUE(stratified) && is.numeric(n_strata) && n_strata >= 2L
+}
+
+km_compute_pval <- function(fit, method = "log-rank") {
+  pv <- tryCatch(
+    surv_pvalue(fit, method = method),
+    error = function(e) {
+      if (!identical(method, "log-rank")) {
+        tryCatch(surv_pvalue(fit, method = "log-rank"), error = function(e2) NULL)
+      } else {
+        NULL
+      }
+    }
+  )
+  if (is.null(pv) || !is.data.frame(pv) || nrow(pv) < 1L || !"pval.txt" %in% names(pv)) {
+    return(FALSE)
+  }
+  as.character(pv$pval.txt[[1]])
+}
+
+`%||%` <- function(x, y) if (is.null(x)) y else x
+
 kmSurvivalUI <- function(id) {
   ns <- NS(id)
   tagList(
@@ -27,44 +71,108 @@ kmSurvivalUI <- function(id) {
           tabPanel("Plot", icon = icon("chart-line"),
             br(),
             textInput(ns("plot_title"), "Title", value = "Overall Survival"),
+            textInput(ns("plot_subtitle"), "Subtitle (optional)", value = ""),
+            textInput(ns("plot_caption"), "Caption (optional)", value = ""),
             textInput(ns("x_label"), "X-Axis", value = "Time (months)"),
             textInput(ns("y_label"), "Y-Axis", value = "Survival Probability"),
             textInput(ns("legend_title"), "Legend", value = "Strata"),
             hr(),
-            numericInput(ns("line_thickness"), "Line Thickness", value = 1.2, min = 0.5, max = 5, step = 0.1),
-            numericInput(ns("plot_width"), "Width (px)", value = 850, min = 400, step = 50),
-            numericInput(ns("plot_height"), "Height (px)", value = 600, min = 400, step = 50),
-            numericInput(ns("time_interval"), "Time Break", value = 12, min = 1, step = 1),
-            numericInput(ns("base_font_size"), "Font Size", value = 14, min = 8, max = 28, step = 1),
+            fluidRow(
+              column(6, numericInput(ns("plot_width"), "Width (px)", value = 850, min = 400, step = 50)),
+              column(6, numericInput(ns("plot_height"), "Height (px)", value = 600, min = 400, step = 50))
+            ),
+            fluidRow(
+              column(6, numericInput(ns("base_font_size"), "Base Font Size", value = 14, min = 8, max = 28, step = 1)),
+              column(6, numericInput(ns("time_interval"), "X-Axis Tick Interval", value = 12, min = 1, step = 1))
+            ),
+            fluidRow(
+              column(6, numericInput(ns("x_max"), "X-Axis Max (0 = auto)", value = 0, min = 0, step = 1)),
+              column(6, selectInput(ns("y_scale"), "Y-Axis Scale",
+                                    choices = c("Probability (0-1)" = "default",
+                                                "Percentage (0-100)" = "percent")))
+            )
+          ),
+          tabPanel("Style", icon = icon("palette"),
+            br(),
+            selectInput(ns("palette_preset"), "Color Palette",
+                        choices = c(names(km_palette_presets()), "Custom")),
+            uiOutput(ns("custom_colors_ui")),
             hr(),
-            checkboxInput(ns("show_ci"), "Confidence Bands", FALSE),
-            checkboxInput(ns("show_pval"), "P-value", TRUE),
+            fluidRow(
+              column(6, numericInput(ns("line_thickness"), "Line Width", value = 1.2, min = 0.5, max = 5, step = 0.1)),
+              column(6, selectInput(ns("line_type"), "Line Type",
+                                    choices = c("Solid" = "solid", "Dashed" = "dashed",
+                                                "Dotted" = "dotted", "By stratum" = "strata")))
+            ),
+            fluidRow(
+              column(6, sliderInput(ns("ci_alpha"), "CI Band Opacity", min = 0.05, max = 0.6, value = 0.2, step = 0.05)),
+              column(6, selectInput(ns("ci_style"), "CI Style",
+                                    choices = c("Ribbon" = "ribbon", "Step" = "steps")))
+            ),
+            checkboxInput(ns("show_ci"), "Show Confidence Bands", FALSE),
             checkboxInput(ns("show_grid"), "Show Grid Lines", TRUE),
+            hr(),
             checkboxInput(ns("show_censor"), "Censor Marks", TRUE),
             conditionalPanel(
               condition = sprintf("input['%s'] == true", ns("show_censor")),
-              numericInput(ns("censor_size"), "Censor Size", value = 4.5, min = 1, max = 15, step = 0.5),
-              selectInput(ns("censor_shape"), "Censor Shape",
-                          choices = c("Cross (+)" = "3", "Vertical Line (|)" = "124"), selected = "124")
+              fluidRow(
+                column(6, numericInput(ns("censor_size"), "Censor Size", value = 4.5, min = 1, max = 15, step = 0.5)),
+                column(6, selectInput(ns("censor_shape"), "Censor Shape",
+                            choices = c("Cross (+)" = "3", "Vertical Line (|)" = "124"), selected = "124"))
+              )
+            )
+          ),
+          tabPanel("Statistics", icon = icon("calculator"),
+            br(),
+            checkboxInput(ns("show_pval"), "Show P-value (2+ strata)", TRUE),
+            conditionalPanel(
+              condition = sprintf("input['%s'] == true", ns("show_pval")),
+              selectInput(ns("pval_test"), "Test",
+                          choices = c("Log-rank" = "log-rank",
+                                      "Gehan-Breslow (Wilcoxon)" = "Gehan-Breslow",
+                                      "Tarone-Ware" = "Tarone-Ware")),
+              selectInput(ns("pval_position"), "P-value Position",
+                          choices = c("Bottom-left", "Top-left", "Top-center", "Top-right"),
+                          selected = "Bottom-left"),
+              sliderInput(ns("pval_size"), "P-value Font Size", min = 4, max = 10, value = 6.5, step = 0.5)
             ),
-            checkboxInput(ns("show_median_lines"), "Median Lines", TRUE),
-            checkboxInput(ns("show_median_labels"), "Median Labels", TRUE),
+            hr(),
+            checkboxInput(ns("show_median_lines"), "Median Survival Lines", TRUE),
+            checkboxInput(ns("show_median_labels"), "Median Labels on Plot", TRUE),
             conditionalPanel(
               condition = sprintf("input['%s'] == true", ns("show_median_labels")),
-              checkboxInput(ns("show_median_ci"), "CI in Labels", FALSE)
+              checkboxInput(ns("show_median_ci"), "Include CI in Median Labels", FALSE)
             )
+          ),
+          tabPanel("Legend", icon = icon("list"),
+            br(),
+            selectInput(ns("legend_position"), "Position",
+                        choices = c("Bottom" = "bottom", "Top" = "top", "Left" = "left",
+                                    "Right" = "right", "Inside (top-right)" = "inside",
+                                    "Hidden" = "none")),
+            selectInput(ns("legend_direction"), "Direction",
+                        choices = c("Horizontal" = "horizontal", "Vertical" = "vertical")),
+            sliderInput(ns("legend_text_size"), "Legend Text Size", min = 8, max = 20, value = 12, step = 1)
           ),
           tabPanel("Table", icon = icon("table"),
             br(),
             checkboxInput(ns("show_risk"), "Risk Table", TRUE),
-            sliderInput(ns("risk_height"), "Table Height", min = 0.1, max = 0.6, value = 0.3, step = 0.05),
+            checkboxInput(ns("risk_height_auto"), "Auto-adjust Table Height", TRUE),
+            conditionalPanel(
+              condition = sprintf("!input['%s']", ns("risk_height_auto")),
+              sliderInput(ns("risk_height"), "Table Height (manual)", min = 0.1, max = 0.6, value = 0.3, step = 0.05)
+            ),
             numericInput(ns("table_font_size"), "Table Font Size", value = 4.5, min = 2, max = 10, step = 0.5),
             selectInput(ns("table_type"), "Table Data:",
                         choices = c("Number at risk" = "absolute",
+                                    "Percentage" = "percentage",
+                                    "Number + Percentage" = "nrisk_pct",
+                                    "Number + CI (%)" = "nrisk_ci",
+                                    "Percentage + CI" = "pct_ci",
                                     "Risk & Censored" = "nrisk_cumcensor",
-                                    "Risk & Events" = "nrisk_cumevents",
-                                    "Percentage" = "percentage")),
-            checkboxInput(ns("clean_table_y"), "Clean Y-Axis", FALSE)
+                                    "Risk & Events" = "nrisk_cumevents")),
+            checkboxInput(ns("clean_table_y"), "Hide Stratum Names in Table", FALSE),
+            checkboxInput(ns("table_y_text_col"), "Color Table Rows by Stratum", TRUE)
           )
         ),
         analysis_controls(ns)
@@ -101,6 +209,10 @@ kmSurvivalUI <- function(id) {
           div(id = ns("cont_pairwise"),
             withSpinner(gt_output(ns("pairwise_table")), type = 6, color = "#7c3aed")
           )
+        ),
+        box(
+          title = "Manuscript Results", status = "success", width = 12,
+          manuscript_panel(ns, "km_main", "Results text for your manuscript")
         )
       )
     )
@@ -158,6 +270,30 @@ kmSurvivalServer <- function(id, dataset, current_theme) {
       )
     })
 
+    output$custom_colors_ui <- renderUI({
+      req(input$palette_preset == "Custom", dataset(), input$strata_var)
+      if (isTRUE(input$strata_var == "None")) {
+        return(helpText("Custom colors apply when a stratification variable is selected."))
+      }
+      df <- as.data.frame(dataset())
+      lvls <- levels(as.factor(df[[input$strata_var]]))
+      if (!is.null(input$strata_keep)) lvls <- intersect(lvls, input$strata_keep)
+      if (length(lvls) == 0) return(NULL)
+      defaults <- km_resolve_palette("OncoDash (default)", n = length(lvls))
+      tagList(
+        hr(),
+        h5("Custom Stratum Colors"),
+        lapply(seq_along(lvls), function(i) {
+          textInput(
+            ns(paste0("color_", make.names(lvls[i]))),
+            lvls[i],
+            value = defaults[i],
+            placeholder = "#7c3aed"
+          )
+        })
+      )
+    })
+
     # --- Reset Logic ---
     observeEvent(input$reset_module, {
       updateSelectInput(session, "time_var", selected = names(dataset())[1])
@@ -199,6 +335,7 @@ kmSurvivalServer <- function(id, dataset, current_theme) {
           if (is.null(val) || isTRUE(val == "")) lvl else as.character(val[1])
         })
         levels(df_plot$strata) <- new_labels
+        validate(need(length(lvls) >= 2, "Select at least 2 strata groups for comparison."))
 
         list(data = df_plot, formula = as.formula("Surv(time, event) ~ strata"), stratified = TRUE)
       }
@@ -211,42 +348,131 @@ kmSurvivalServer <- function(id, dataset, current_theme) {
 
     # --- Plotting ---
     km_plot_obj <- reactive({
-      req(km_fit())
+      req(km_fit(), km_data())
       fit <- km_fit()
       data <- km_data()$data
+      n_strata <- if (km_data()$stratified) length(levels(data$strata)) else 1L
 
-      p <- ggsurvplot(
+      custom_cols <- NULL
+      if (identical(input$palette_preset, "Custom") && km_data()$stratified) {
+        lvls <- levels(data$strata)
+        custom_cols <- vapply(lvls, function(lvl) {
+          val <- input[[paste0("color_", make.names(lvl))]]
+          if (is.null(val) || !nzchar(val)) NA_character_ else trimws(val)
+        }, character(1))
+      }
+      palette <- km_resolve_palette(input$palette_preset, custom_cols, n = n_strata)
+
+      linetype <- if (identical(input$line_type, "strata")) {
+        rep(c("solid", "dashed", "dotted", "dotdash", "longdash"), length.out = n_strata)
+      } else {
+        input$line_type
+      }
+
+      x_max <- max(data$time, na.rm = TRUE)
+      xlim <- if (is.numeric(input$x_max) && input$x_max > 0) c(0, input$x_max) else NULL
+      time_breaks <- km_time_breaks(x_max, input$time_interval, xlim)
+      risk_height <- km_resolve_risk_height(input$risk_height_auto, input$risk_height, n_strata)
+
+      can_compare <- km_can_compare(km_data()$stratified, n_strata)
+
+      pval_label <- NULL
+      if (isTRUE(input$show_pval) && can_compare) {
+        if (identical(input$pval_test, "log-rank")) {
+          pval_label <- km_compute_pval(fit, "log-rank")
+        } else {
+          pval_label <- km_compute_pval(fit, input$pval_test)
+        }
+        if (!is.character(pval_label) || !nzchar(pval_label)) pval_label <- NULL
+      }
+
+      legend_title <- if (can_compare) input$legend_title else NULL
+      legend_arg <- if (can_compare) input$legend_position else "none"
+      if (identical(legend_arg, "inside")) legend_arg <- c(0.82, 0.92)
+
+      show_median_line <- isTRUE(input$show_median_lines) &&
+        !all(is.na(surv_median(fit)$median))
+
+      ggtheme <- theme_oncodash(
+        current_theme(),
+        base_size = input$base_font_size,
+        show_grid = input$show_grid
+      ) +
+        theme(
+          legend.direction = input$legend_direction,
+          legend.text = element_text(size = input$legend_text_size),
+          legend.title = element_text(size = input$legend_text_size + 1)
+        )
+
+      if (!identical(legend_arg, "none")) {
+        ggtheme <- ggtheme + theme(legend.position = if (is.numeric(legend_arg)) "none" else legend_arg)
+      }
+
+      risk_table_type <- input$table_type
+      survminer_table_type <- if (risk_table_type %in% c("nrisk_pct", "nrisk_ci", "pct_ci")) {
+        "absolute"
+      } else {
+        risk_table_type
+      }
+
+      table_theme <- km_table_theme(current_theme())
+
+      p <- suppressWarnings(ggsurvplot(
         fit, data = data,
         title = input$plot_title,
-        xlab = input$x_label, ylab = input$y_label,
-        legend.title = input$legend_title,
-        palette = onco_palette,
+        subtitle = if (nzchar(input$plot_subtitle %||% "")) input$plot_subtitle else NULL,
+        caption = if (nzchar(input$plot_caption %||% "")) input$plot_caption else NULL,
+        xlab = input$x_label,
+        ylab = input$y_label,
+        legend.title = legend_title,
+        legend = legend_arg,
+        palette = palette,
+        linetype = linetype,
         size = input$line_thickness,
         break.time.by = input$time_interval,
-        conf.int = input$show_ci,
-        pval = input$show_pval,
+        xlim = xlim,
+        surv.scale = input$y_scale,
+        conf.int = isTRUE(input$show_ci),
+        conf.int.alpha = input$ci_alpha,
+        conf.int.style = input$ci_style,
+        pval = FALSE,
+        pval.method = FALSE,
         censor = input$show_censor,
         censor.size = input$censor_size,
         censor.shape = as.numeric(input$censor_shape),
-        surv.median.line = if (input$show_median_lines) "hv" else "none",
-        risk.table = input$show_risk,
-        risk.table.height = input$risk_height,
+        surv.median.line = if (show_median_line) "hv" else "none",
+        risk.table = isTRUE(input$show_risk),
+        risk.table.height = risk_height,
+        risk.table.type = survminer_table_type,
+        risk.table.fontsize = input$table_font_size,
         risk.table.y.text = !input$clean_table_y,
-        ncensor.plot = FALSE,
-        ggtheme = theme_oncodash(current_theme(), base_size = input$base_font_size, show_grid = input$show_grid)
-      )
+        tables.y.text.col = input$table_y_text_col && can_compare,
+        tables.theme = table_theme,
+        ggtheme = ggtheme,
+        ncensor.plot = FALSE
+      ))
 
-      # Prevent risk table from cutting off on the right edge and adjust margins
+      p$plot <- km_style_km_axes(p$plot)
+      if (!is.null(pval_label)) {
+        p$plot <- km_add_pval_annotation(
+          p$plot,
+          label = pval_label,
+          position = input$pval_position,
+          x_max = if (is.null(xlim)) x_max else xlim[2],
+          size = input$pval_size
+        )
+      }
+
       p$plot <- p$plot + theme(plot.margin = margin(15, 35, 15, 15))
       if (input$show_risk && !is.null(p$table)) {
-        p$table$coordinates$clip <- "off"
-        p$table <- p$table + theme(plot.margin = margin(15, 35, 15, 15))
+        p$table <- km_patch_risk_table_labels(p$table, fit, input$table_type, time_breaks)
+        p$table <- p$table + table_theme + theme(plot.margin = margin(8, 35, 8, 15))
       }
 
-      # Handle median labels manually on the plot if requested
-      if (input$show_median_labels) {
-        # ... logic for median labels ...
+      if (input$show_median_labels && pkg_available("ggrepel")) {
+        p <- add_median_labels(p, fit, show_ci = input$show_median_ci)
       }
+
       p
     })
 
@@ -284,7 +510,12 @@ kmSurvivalServer <- function(id, dataset, current_theme) {
       filename = function() "km_plot.png",
       content = function(file) {
         res <- km_plot_obj()
-        ggsave(file, plot = res, width = 10, height = 8)
+        ggsave(
+          file, plot = res,
+          width = input$plot_width / 96,
+          height = input$plot_height / 96,
+          dpi = 150
+        )
       }
     )
 
@@ -308,5 +539,27 @@ kmSurvivalServer <- function(id, dataset, current_theme) {
         write.csv(as.data.frame(pw$p.value), file)
       }
     )
+
+    km_manuscript_text <- reactive({
+      req(km_fit(), km_data())
+      kd <- km_data()
+      pw <- if (isTRUE(kd$stratified)) {
+        km_pairwise_table(kd$formula, kd$data)
+      } else {
+        NULL
+      }
+      km_manuscript(
+        fit = km_fit(),
+        data = kd$data,
+        formula = kd$formula,
+        stratified = kd$stratified,
+        strata_label = input$strata_var,
+        time_interval = input$time_interval,
+        pval_method = input$pval_test %||% "log-rank",
+        pairwise = pw
+      )
+    }) %>% bindEvent(input$run_analysis, ignoreNULL = FALSE)
+
+    bind_manuscript_panel(output, "km_main", km_manuscript_text, "km_survival_manuscript.txt")
   })
 }

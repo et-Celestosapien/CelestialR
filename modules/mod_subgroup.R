@@ -27,7 +27,9 @@ subgroupUI <- function(id) {
         ),
         box(
           title = "Subgroup Analysis Table", status = "info", width = 12,
-          withSpinner(gt_output(ns("subgroup_table")), type = 6, color = "#7c3aed")
+          withSpinner(gt_output(ns("subgroup_table")), type = 6, color = "#7c3aed"),
+          hr(),
+          manuscript_panel(ns, "sg_main", "Results text for your manuscript")
         ),
         box(
           title = "Interpretation", status = "info", width = 12,
@@ -237,5 +239,10 @@ subgroupServer <- function(id, dataset, current_theme) {
       filename = function() "subgroup_analysis.csv",
       content = function(file) write.csv(subgroup_results(), file, row.names = FALSE)
     )
+
+    bind_manuscript_panel(output, "sg_main", reactive({
+      req(subgroup_results())
+      subgroup_manuscript(subgroup_results(), treatment_var = input$treatment_var)
+    }), "subgroup_manuscript.txt")
   })
 }

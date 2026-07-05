@@ -43,7 +43,9 @@ landmarkUI <- function(id) {
           table_controls(ns, "lm_cox"),
           div(id = ns("cont_lm_cox"),
             withSpinner(gt_output(ns("landmark_cox")), type = 6, color = "#7c3aed")
-          )
+          ),
+          hr(),
+          manuscript_panel(ns, "lm_main", "Results text for your manuscript")
         ),
         box(
           title = "Interpretation", status = "info", width = 12,
@@ -143,8 +145,7 @@ landmarkServer <- function(id, dataset, current_theme) {
       lm_plot_obj()
     })
 
-    # --- Regression ---
-    output$landmark_cox <- render_gt({
+    lm_cox_fit <- reactive({
       req(lm_data())
       df <- lm_data()$data
       form <- if (input$strata_var == "None") {
@@ -152,9 +153,24 @@ landmarkServer <- function(id, dataset, current_theme) {
       } else {
         as.formula(paste("Surv(time_from_lm, event) ~", input$strata_var))
       }
-      fit <- tryCatch(coxph(form, data = df), error = function(e) NULL)
-      validate(need(!is.null(fit), "Cox model could not be fitted for landmark data."))
-      as.data.frame(broom::tidy(fit, exponentiate = TRUE)) %>% gt()
+      tryCatch(coxph(form, data = df), error = function(e) NULL)
+    })
+
+    lm_km_fit <- reactive({
+      req(lm_data())
+      df <- lm_data()$data
+      form <- if (input$strata_var == "None") {
+        as.formula("Surv(time_from_lm, event) ~ 1")
+      } else {
+        as.formula(paste("Surv(time_from_lm, event) ~", input$strata_var))
+      }
+      surv_fit(form, data = df)
+    })
+
+    # --- Regression ---
+    output$landmark_cox <- render_gt({
+      req(lm_cox_fit())
+      as.data.frame(broom::tidy(lm_cox_fit(), exponentiate = TRUE)) %>% gt()
     })
 
     # --- Export Handlers ---
@@ -170,5 +186,17 @@ landmarkServer <- function(id, dataset, current_theme) {
         write.csv(lm_data()$data, file)
       }
     )
+
+    lm_manuscript_text <- reactive({
+      req(lm_data())
+      landmark_manuscript(
+        lm_data = lm_data(),
+        strata_var = input$strata_var %||% "None",
+        cox_fit = if (input$strata_var != "None") lm_cox_fit() else NULL,
+        km_fit = if (input$strata_var != "None") lm_km_fit() else NULL
+      )
+    }) %>% bindEvent(input$run_analysis, ignoreNULL = FALSE)
+
+    bind_manuscript_panel(output, "lm_main", lm_manuscript_text, "landmark_manuscript.txt")
   })
 }

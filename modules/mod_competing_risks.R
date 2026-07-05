@@ -75,6 +75,10 @@ competingRisksUI <- function(id) {
               tags$li("The Fine-Gray model estimates subdistribution hazard ratios (sHR) for the event of interest.")
             )
           )
+        ),
+        box(
+          title = "Manuscript Results", status = "success", width = 12,
+          manuscript_panel(ns, "cr_main", "Results text for your manuscript")
         )
       )
     )
@@ -270,5 +274,29 @@ competingRisksServer <- function(id, dataset, current_theme) {
       filename = function() "grays_test.csv",
       content = function(file) write.csv(as.data.frame(tidycmprsk::glance(cum_inc())), file)
     )
+
+    fg_fit <- reactive({
+      if (length(input$fg_vars %||% character(0)) == 0) return(NULL)
+      req(cr_data(), input$fg_vars)
+      df <- cr_data()
+      form <- as.formula(paste(
+        "Surv(time, event_status == 1) ~",
+        paste(input$fg_vars, collapse = " + ")
+      ))
+      tryCatch(tidycmprsk::crr(form, data = df), error = function(e) NULL)
+    })
+
+    cr_manuscript_text <- reactive({
+      req(cr_data())
+      competing_risks_manuscript(
+        cr_data = cr_data(),
+        cum_inc = if (input$group_var != "None") cum_inc() else NULL,
+        group_var = input$group_var %||% "None",
+        event_interest = input$event_interest,
+        fg_fit = if (length(input$fg_vars %||% character(0)) > 0) fg_fit() else NULL
+      )
+    }) %>% bindEvent(input$run_analysis, ignoreNULL = FALSE)
+
+    bind_manuscript_panel(output, "cr_main", cr_manuscript_text, "competing_risks_manuscript.txt")
   })
 }

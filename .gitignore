@@ -2,13 +2,26 @@
 .Rhistory
 .RData
 .Ruserdata
+.Renviron
+.Renviron.local
+.Rprofile.local
 .Rproj.user/
 *.Rproj
 Rplots.pdf
 
-# Shiny / local runtime
+# renv (track lockfile + activate; ignore local library)
+renv/library/
+renv/local/
+renv/cellar/
+renv/lock/
+renv/python/
+renv/sandbox/
+renv/staging/
+
+# Shiny / deployment
 rsconnect/
 *.log
+logs/
 
 # OS
 .DS_Store
@@ -19,11 +32,16 @@ desktop.ini
 .vscode/
 .idea/
 
-# Data (keep local datasets out of version control)
+# Data (keep local datasets out of version control; allow test fixtures)
 *.csv
+!tests/fixtures/*.csv
 *.xlsx
 *.xls
 *.sav
 *.dta
 *.rds
 *.RData
+*.tsv
+!tests/fixtures/*.tsv
+*.maf
+!tests/fixtures/*.maf

@@ -17,7 +17,7 @@ ONCODASH_PACKAGES <- list(
   ),
   molecular = c(
     "maftools", "ComplexHeatmap", "DESeq2", "limma", "clusterProfiler",
-    "fgsea", "msigdbr", "GSVA", "copynumber", "pheatmap", "SummarizedExperiment"
+    "fgsea", "msigdbr", "GSVA", "pheatmap", "SummarizedExperiment"
   )
 )
 
@@ -57,7 +57,7 @@ MOLECULAR_TAB_PACKAGES <- list(
   tab_de         = c("DESeq2", "limma"),
   tab_pathway    = c("clusterProfiler", "fgsea", "msigdbr"),
   tab_biomarkers = c("maftools", "GSVA"),
-  tab_cnv        = c("copynumber", "ComplexHeatmap", "pheatmap")
+  tab_cnv        = c("ComplexHeatmap", "pheatmap")
 )
 
 #' Check if install is allowed (development mode)
@@ -65,17 +65,56 @@ oncodash_allow_install <- function() {
   identical(tolower(Sys.getenv("ONCODASH_ALLOW_INSTALL", "false")), "true")
 }
 
-#' Install a single package (CRAN or Bioconductor)
-install_oncodash_package <- function(pkg) {
-  bioc_pkgs <- ONCODASH_PACKAGES$molecular
-  if (pkg %in% bioc_pkgs) {
-    if (!requireNamespace("BiocManager", quietly = TRUE)) {
-      install.packages("BiocManager", quiet = TRUE)
+#' Check if renv project library is active
+oncodash_renv_active <- function() {
+  nzchar(Sys.getenv("RENV_PROJECT", unset = ""))
+}
+
+#' Remove stale R package install locks (common on Windows)
+oncodash_clear_install_locks <- function() {
+  for (lib in .libPaths()) {
+    lockdir <- file.path(lib, "00LOCK")
+    if (dir.exists(lockdir)) {
+      message("Removing stale install lock: ", lockdir)
+      tryCatch(unlink(lockdir, recursive = TRUE, force = TRUE), error = function(e) NULL)
     }
-    BiocManager::install(pkg, update = FALSE, ask = FALSE, quiet = TRUE)
-  } else {
-    install.packages(pkg, dependencies = TRUE, quiet = TRUE)
   }
+}
+
+#' Install a single package (CRAN or Bioconductor) into the active library
+install_oncodash_package <- function(pkg) {
+  oncodash_clear_install_locks()
+  bioc_pkgs <- ONCODASH_PACKAGES$molecular
+  cran_repos <- c(CRAN = "https://cloud.r-project.org")
+
+  installer <- function() {
+    if (oncodash_renv_active()) {
+      renv::install(pkg, prompt = FALSE)
+    } else if (pkg %in% bioc_pkgs) {
+      if (!requireNamespace("BiocManager", quietly = TRUE)) {
+        install.packages("BiocManager", quiet = TRUE, repos = cran_repos)
+      }
+      BiocManager::install(pkg, update = FALSE, ask = FALSE, quiet = TRUE)
+    } else {
+      install.packages(pkg, dependencies = TRUE, quiet = TRUE, repos = cran_repos)
+    }
+  }
+
+  ok <- tryCatch({
+    installer()
+    TRUE
+  }, error = function(e) {
+    message("  [WARN] Failed to install '", pkg, "': ", conditionMessage(e))
+    FALSE
+  })
+
+  if (!ok) {
+    oncodash_clear_install_locks()
+    tryCatch(installer(), error = function(e) {
+      message("  [WARN] Retry failed for '", pkg, "': ", conditionMessage(e))
+    })
+  }
+
   pkg %in% rownames(installed.packages())
 }
 

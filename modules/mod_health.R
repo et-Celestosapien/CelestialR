@@ -70,7 +70,7 @@ healthServer <- function(id, health) {
       items <- lapply(tabs, function(t) {
         ok <- tab_available(t, health$load_result)
         tags$li(tags$code(t), " — ",
-                tags$span(style = paste0("color:", if (ok) "#10b981" else "#ef4444";),
+                tags$span(style = paste0("color:", if (ok) "#10b981" else "#ef4444"),
                           if (ok) "Available" else "Unavailable"))
       })
       tags$ul(items)

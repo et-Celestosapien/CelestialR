@@ -22,7 +22,9 @@ phTestUI <- function(id) {
           title = "Schoenfeld Residuals Test", status = "primary", width = 12,
           p("Tests whether the hazard ratio is constant over time. A p-value < 0.05 suggests violation."),
           withSpinner(verbatimTextOutput(ns("ph_test_output")), type = 6, color = "#7c3aed"),
-          uiOutput(ns("ph_interpretation"))
+          uiOutput(ns("ph_interpretation")),
+          hr(),
+          manuscript_panel(ns, "ph_main", "Results text for your manuscript")
         ),
         box(
           title = "Residual Plots", status = "info", width = 12,
@@ -219,5 +221,10 @@ phTestServer <- function(id, dataset, current_theme) {
         capture.output(print(ph_zph()), file = file)
       }
     )
+
+    bind_manuscript_panel(output, "ph_main", reactive({
+      req(ph_zph())
+      ph_manuscript(ph_zph())
+    }), "ph_test_manuscript.txt")
   })
 }

@@ -131,6 +131,28 @@ if (!ONCODASH_HEALTH$launch_ok) {
             try { document.execCommand('copy'); } catch (err) { console.error(err); }
             window.getSelection().removeAllRanges();
           }
+          function copyManuscriptText(elementId) {
+            var el = document.getElementById(elementId);
+            if (!el) { alert('Text not found.'); return; }
+            var prose = el.querySelector('.manuscript-prose');
+            var text = prose ? prose.innerText : el.innerText;
+            if (!text || !text.trim()) { alert('Nothing to copy.'); return; }
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(text).then(function() {
+                Shiny.setInputValue('manuscript_copied', Date.now(), {priority: 'event'});
+              }).catch(function() { fallbackCopy(text); });
+            } else {
+              fallbackCopy(text);
+            }
+            function fallbackCopy(t) {
+              var ta = document.createElement('textarea');
+              ta.value = t;
+              document.body.appendChild(ta);
+              ta.select();
+              try { document.execCommand('copy'); } catch (err) { console.error(err); }
+              document.body.removeChild(ta);
+            }
+          }
         ")),
         tags$link(rel = "stylesheet",
                   href = "https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap")
@@ -178,14 +200,27 @@ if (!ONCODASH_HEALTH$launch_ok) {
       session$sendCustomMessage("toggleTheme", list())
     })
 
+    observeEvent(input$manuscript_copied, {
+      showNotification("Manuscript text copied to clipboard.", type = "message", duration = 3)
+    }, ignoreInit = TRUE)
+
     genomic_store <- reactiveValues(
       maf = NULL, maf_df = NULL, expr = NULL, expr_is_counts = FALSE,
       clinical = NULL, cnv = NULL, gmt = NULL, sample_id_col = NULL,
       de_results = NULL, tmb = NULL, msi = NULL
     )
 
-    dataset_raw <- dataImportServer("data_import")
-    dataset <- dataTransformServer("data_transform", dataset_raw)
+    data_ref <- list(r = NULL)
+    data_ref$dataset_raw <- dataImportServer(
+      "data_import",
+      active_dataset = reactive({
+        r <- data_ref$r
+        if (is.null(r)) NULL else r()
+      })
+    )
+    data_ref$r <- dataTransformServer("data_transform", data_ref$dataset_raw)
+    dataset_raw <- data_ref$dataset_raw
+    dataset <- data_ref$r
 
     if (tab_ok("tab_genomic")) genomicImportServer("genomic_import", genomic_store)
 

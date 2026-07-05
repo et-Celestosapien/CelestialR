@@ -1,0 +1,6 @@
+sample_id,cancer_type,stage,group
+SAMPLE1,Lung,III,A
+SAMPLE2,Breast,II,B
+SAMPLE3,Colon,IV,A
+SAMPLE4,Melanoma,II,B
+SAMPLE5,Lung,I,A

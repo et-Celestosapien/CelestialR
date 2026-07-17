@@ -357,10 +357,24 @@ km_table_theme <- function(theme = "light", border_width = 1.2) {
       axis.line.y = element_line(colour = colors$text, linewidth = border_width),
       axis.ticks = element_line(colour = colors$text, linewidth = border_width * 0.75),
       axis.text = element_text(colour = colors$text, face = "bold"),
+      axis.text.y = element_text(colour = colors$text, face = "bold", margin = margin(r = 8), hjust = 1),
       axis.title.x = element_text(colour = colors$text, face = "bold"),
+      # The table's y-variable is literally "strata", which ggplot/survminer
+      # otherwise labels as a rotated "Strata" axis title that collides with
+      # the row labels and risk counts. Always suppress it.
+      axis.title.y = element_blank(),
       legend.position = "none",
       panel.grid = element_blank()
     )
+}
+
+#' Left margin (points) for the risk table, sized to the longest stratum label
+#' so row names ("Stage IV", etc.) never collide with the risk-count column.
+km_table_left_margin <- function(labels, font_size = 4.5, base_margin = 15) {
+  labels <- labels[!is.na(labels) & nzchar(labels)]
+  if (length(labels) == 0) return(base_margin)
+  max_chars <- max(nchar(as.character(labels)))
+  base_margin + max_chars * font_size * 2.6
 }
 
 #' Patch survminer risk-table cell labels (CI / percentage overlays)

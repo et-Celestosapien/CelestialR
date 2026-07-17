@@ -116,9 +116,9 @@ kmSurvivalUI <- function(id) {
             conditionalPanel(
               condition = sprintf("input['%s'] == true", ns("show_censor")),
               fluidRow(
-                column(6, numericInput(ns("censor_size"), "Censor Size", value = 4.5, min = 1, max = 15, step = 0.5)),
+                column(6, numericInput(ns("censor_size"), "Censor Size", value = 3, min = 1, max = 15, step = 0.5)),
                 column(6, selectInput(ns("censor_shape"), "Censor Shape",
-                            choices = c("Cross (+)" = "3", "Vertical Line (|)" = "124"), selected = "124"))
+                            choices = c("Cross (+)" = "3", "Vertical Line (|)" = "124"), selected = "3"))
               )
             )
           ),
@@ -452,7 +452,23 @@ kmSurvivalServer <- function(id, dataset, current_theme) {
         ncensor.plot = FALSE
       ))
 
-      p$plot <- km_style_km_axes(p$plot)
+      # Force the main plot and the risk table to share the exact same
+      # x-axis breaks/limits. survminer can otherwise pick a "pretty" break
+      # sequence for the plot (e.g. every 40) that differs from the
+      # break.time.by sequence used to build the table (e.g. every 12),
+      # especially once a manual xlim is supplied — leaving the risk table
+      # visibly out of alignment with the curve above it.
+      x_scale_limits <- if (!is.null(xlim)) xlim else c(0, x_max)
+      x_scale <- scale_x_continuous(
+        breaks = time_breaks,
+        limits = x_scale_limits,
+        # Generous left/right expansion: the risk-table's count labels are
+        # centered on each break (including x = 0), so a tight expansion
+        # clips the leading digit off the first time point's number.
+        expand = expansion(mult = c(0.06, 0.06))
+      )
+
+      p$plot <- km_style_km_axes(p$plot) + x_scale
       if (!is.null(pval_label)) {
         p$plot <- km_add_pval_annotation(
           p$plot,
@@ -463,10 +479,25 @@ kmSurvivalServer <- function(id, dataset, current_theme) {
         )
       }
 
-      p$plot <- p$plot + theme(plot.margin = margin(15, 35, 15, 15))
+      # The plot and table are two independently-laid-out ggplot objects —
+      # survminer does not reconcile their outer plot.margin against one
+      # another, so BOTH must use the identical left margin or their panels
+      # (and therefore the x = 0 gridlines) drift out of vertical alignment.
+      # Size it once, from whichever row labels the table will actually show,
+      # and reuse it for the main plot too.
+      row_labels <- if (isTRUE(km_data()$stratified)) levels(data$strata) else "All"
+      shared_left_margin <- if (isTRUE(input$show_risk)) {
+        km_table_left_margin(row_labels, font_size = input$table_font_size)
+      } else {
+        15
+      }
+
+      p$plot <- p$plot + theme(plot.margin = margin(15, 35, 15, shared_left_margin))
       if (input$show_risk && !is.null(p$table)) {
         p$table <- km_patch_risk_table_labels(p$table, fit, input$table_type, time_breaks)
-        p$table <- p$table + table_theme + theme(plot.margin = margin(8, 35, 8, 15))
+        p$table <- p$table + table_theme + x_scale +
+          coord_cartesian(clip = "off") +
+          theme(plot.margin = margin(8, 35, 8, shared_left_margin))
       }
 
       if (input$show_median_labels && pkg_available("ggrepel")) {

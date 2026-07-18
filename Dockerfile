@@ -12,7 +12,7 @@ FROM rocker/r-ver:4.5.3
 
 ARG DEBIAN_FRONTEND=noninteractive
 
-# System libraries for CRAN + Bioconductor packages (DESeq2, ComplexHeatmap, etc.)
+# System libraries for CRAN packages (survival/plotting/document toolchain)
 RUN apt-get update -qq && apt-get install -y --no-install-recommends \
     build-essential \
     cmake \
@@ -65,7 +65,7 @@ COPY DESCRIPTION DESCRIPTION
 COPY R/dependencies.R R/dependencies.R
 COPY scripts/install-dependencies.R scripts/install-dependencies.R
 
-# Install all package tiers (critical + clinical + molecular).
+# Install all package tiers (critical + clinical).
 # Use "locked" instead of "missing" once renv.lock pins the full environment.
 # Retry once after clearing partial source downloads (common on flaky networks).
 RUN Rscript scripts/install-dependencies.R /app missing || \

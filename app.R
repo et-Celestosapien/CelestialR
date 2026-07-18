@@ -68,10 +68,7 @@ if (!ONCODASH_HEALTH$launch_ok) {
         id = "sidebar_menu",
         menuItem("Data", icon = icon("database"), startExpanded = TRUE,
           menuSubItem("Import & Preview", tabName = "tab_import", icon = icon("file-upload")),
-          menuSubItem("Transform", tabName = "tab_transform", icon = icon("exchange-alt")),
-          if (tab_ok("tab_genomic")) {
-            menuSubItem("Genomic Import", tabName = "tab_genomic", icon = icon("dna"))
-          }
+          menuSubItem("Transform", tabName = "tab_transform", icon = icon("exchange-alt"))
         ),
         menuItem("Analyze", icon = icon("chart-bar"), startExpanded = FALSE,
           menuSubItem("Descriptives", tabName = "tab_descriptive", icon = icon("list-ol")),
@@ -89,17 +86,6 @@ if (!ONCODASH_HEALTH$launch_ok) {
             menuSubItem("Landmark", tabName = "tab_landmark", icon = icon("clock")),
             menuSubItem("RMST", tabName = "tab_rmst", icon = icon("ruler-horizontal")),
             menuSubItem("Subgroup Analysis", tabName = "tab_subgroup", icon = icon("sitemap"))
-          )
-        },
-        if (any(c(tab_ok("tab_oncoprint"), tab_ok("tab_heatmap"), tab_ok("tab_de"),
-                  tab_ok("tab_pathway"), tab_ok("tab_biomarkers"), tab_ok("tab_cnv")))) {
-          menuItem("Genomics", icon = icon("microscope"), startExpanded = FALSE,
-            if (tab_ok("tab_oncoprint")) menuSubItem("Oncoprint", tabName = "tab_oncoprint", icon = icon("th")),
-            if (tab_ok("tab_heatmap")) menuSubItem("Expression Heatmap", tabName = "tab_heatmap", icon = icon("fire")),
-            if (tab_ok("tab_de")) menuSubItem("Differential Expression", tabName = "tab_de", icon = icon("chart-line")),
-            if (tab_ok("tab_pathway")) menuSubItem("Pathway / GSEA", tabName = "tab_pathway", icon = icon("project-diagram")),
-            if (tab_ok("tab_biomarkers")) menuSubItem("Biomarkers", tabName = "tab_biomarkers", icon = icon("vial")),
-            if (tab_ok("tab_cnv")) menuSubItem("Copy Number", tabName = "tab_cnv", icon = icon("copy"))
           )
         },
         menuItem("Oncology", icon = icon("ribbon"), startExpanded = FALSE,
@@ -158,10 +144,9 @@ if (!ONCODASH_HEALTH$launch_ok) {
                   href = "https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap")
       ),
       shinyjs::useShinyjs(),
-      tabItems(
+      do.call(tabItems, Filter(Negate(is.null), list(
         tabItem(tabName = "tab_import", dataImportUI("data_import")),
         tabItem(tabName = "tab_transform", dataTransformUI("data_transform")),
-        if (tab_ok("tab_genomic")) tabItem(tabName = "tab_genomic", genomicImportUI("genomic_import")),
         tabItem(tabName = "tab_descriptive", descriptiveUI("descriptive")),
         tabItem(tabName = "tab_crosstabs", crosstabsUI("crosstabs")),
         tabItem(tabName = "tab_compare", compareMeansUI("compare_means")),
@@ -175,15 +160,9 @@ if (!ONCODASH_HEALTH$launch_ok) {
         if (tab_ok("tab_km")) tabItem(tabName = "tab_rmst", rmstUI("rmst")),
         if (tab_ok("tab_km")) tabItem(tabName = "tab_subgroup", subgroupUI("subgroup")),
         tabItem(tabName = "tab_response", responseUI("response")),
-        if (tab_ok("tab_oncoprint")) tabItem(tabName = "tab_oncoprint", oncoprintUI("oncoprint")),
-        if (tab_ok("tab_heatmap")) tabItem(tabName = "tab_heatmap", heatmapUI("heatmap")),
-        if (tab_ok("tab_de")) tabItem(tabName = "tab_de", differentialExpressionUI("de")),
-        if (tab_ok("tab_pathway")) tabItem(tabName = "tab_pathway", pathwayUI("pathway")),
-        if (tab_ok("tab_biomarkers")) tabItem(tabName = "tab_biomarkers", biomarkersUI("biomarkers")),
-        if (tab_ok("tab_cnv")) tabItem(tabName = "tab_cnv", cnvUI("cnv")),
         tabItem(tabName = "tab_health", healthUI("health")),
         tabItem(tabName = "tab_export", exportUI("export"))
-      ),
+      ))),
       tags$footer(
         class = "footer-unified",
         tags$p(class = "text-sm-footer",
@@ -204,12 +183,6 @@ if (!ONCODASH_HEALTH$launch_ok) {
       showNotification("Manuscript text copied to clipboard.", type = "message", duration = 3)
     }, ignoreInit = TRUE)
 
-    genomic_store <- reactiveValues(
-      maf = NULL, maf_df = NULL, expr = NULL, expr_is_counts = FALSE,
-      clinical = NULL, cnv = NULL, gmt = NULL, sample_id_col = NULL,
-      de_results = NULL, tmb = NULL, msi = NULL
-    )
-
     data_ref <- list(r = NULL)
     data_ref$dataset_raw <- dataImportServer(
       "data_import",
@@ -221,8 +194,6 @@ if (!ONCODASH_HEALTH$launch_ok) {
     data_ref$r <- dataTransformServer("data_transform", data_ref$dataset_raw)
     dataset_raw <- data_ref$dataset_raw
     dataset <- data_ref$r
-
-    if (tab_ok("tab_genomic")) genomicImportServer("genomic_import", genomic_store)
 
     descriptiveServer("descriptive", dataset, reactive(input$current_theme))
     crosstabsServer("crosstabs", dataset, reactive(input$current_theme))
@@ -242,22 +213,15 @@ if (!ONCODASH_HEALTH$launch_ok) {
 
     responseServer("response", dataset, reactive(input$current_theme))
 
-    if (tab_ok("tab_oncoprint")) oncoprintServer("oncoprint", genomic_store, reactive(input$current_theme))
-    if (tab_ok("tab_heatmap")) heatmapServer("heatmap", genomic_store, reactive(input$current_theme))
-    if (tab_ok("tab_de")) differentialExpressionServer("de", genomic_store, reactive(input$current_theme))
-    if (tab_ok("tab_pathway")) pathwayServer("pathway", genomic_store, reactive(input$current_theme))
-    if (tab_ok("tab_biomarkers")) biomarkersServer("biomarkers", genomic_store, reactive(input$current_theme))
-    if (tab_ok("tab_cnv")) cnvServer("cnv", genomic_store, reactive(input$current_theme))
-
     healthServer("health", ONCODASH_HEALTH)
-    exportServer("export", dataset, genomic_store)
+    exportServer("export", dataset)
 
     observe({
       msg <- tagList(
         tags$b("OncoDash R loaded successfully!"),
         tags$br(),
-        if (!ONCODASH_HEALTH$molecular_ok) {
-          tagList(tags$small("Molecular modules limited — see System Status."), tags$br())
+        if (!ONCODASH_HEALTH$clinical_ok) {
+          tagList(tags$small("Clinical modules limited — see System Status."), tags$br())
         },
         tags$small("Upload a dataset to begin analysis.")
       )

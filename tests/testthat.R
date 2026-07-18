@@ -8,7 +8,6 @@ root <- if (file.exists("global.R")) {
 
 source(file.path(root, "R", "dependencies.R"))
 source(file.path(root, "R", "startup_check.R"))
-source(file.path(root, "R", "genomic_helpers.R"))
 
 if (!exists("pkg_available")) {
   pkg_available <- function(pkg) requireNamespace(pkg, quietly = TRUE)

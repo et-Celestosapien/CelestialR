@@ -32,12 +32,10 @@ healthServer <- function(id, health) {
       h <- health
       tags$div(
         fluidRow(
-          column(4, infoBox("Critical", ifelse(h$critical_ok, "OK", "MISSING"),
+          column(6, infoBox("Critical", ifelse(h$critical_ok, "OK", "MISSING"),
                             icon = icon("exclamation-circle"), color = ifelse(h$critical_ok, "green", "red"), width = 12)),
-          column(4, infoBox("Clinical", ifelse(h$clinical_ok, "OK", "Partial"),
-                            icon = icon("heartbeat"), color = ifelse(h$clinical_ok, "green", "yellow"), width = 12)),
-          column(4, infoBox("Molecular", ifelse(h$molecular_ok, "OK", "Partial"),
-                            icon = icon("dna"), color = ifelse(h$molecular_ok, "green", "yellow"), width = 12))
+          column(6, infoBox("Clinical", ifelse(h$clinical_ok, "OK", "Partial"),
+                            icon = icon("heartbeat"), color = ifelse(h$clinical_ok, "green", "yellow"), width = 12))
         )
       )
     })
@@ -45,13 +43,11 @@ healthServer <- function(id, health) {
     output$package_matrix <- DT::renderDataTable({
       pkgs <- unique(c(
         ONCODASH_PACKAGES$critical,
-        ONCODASH_PACKAGES$clinical,
-        ONCODASH_PACKAGES$molecular
+        ONCODASH_PACKAGES$clinical
       ))
       tier <- vapply(pkgs, function(p) {
         if (p %in% ONCODASH_PACKAGES$critical) "Critical"
-        else if (p %in% ONCODASH_PACKAGES$clinical) "Clinical"
-        else "Molecular"
+        else "Clinical"
       }, character(1))
       loaded <- pkgs %in% health$load_result$loaded
       df <- data.frame(

@@ -26,7 +26,7 @@ exportUI <- function(id) {
               style = "background: linear-gradient(135deg, #10b981, #047857); color:white; padding:20px; border-radius:8px; text-align:center;",
               icon("file-archive", style = "font-size:40px; margin-bottom:10px;"),
               tags$h4("Analysis Bundle", style = "color:white; margin-top:5px;"),
-              tags$p("Zip session data and genomic objects.", style = "color:#a7f3d0;"),
+              tags$p("Zip the current session's data.", style = "color:#a7f3d0;"),
               hr(style = "border-color:rgba(255,255,255,0.2);"),
               downloadButton(ns("export_bundle"), "Download ZIP", class = "btn-default btn-sm")
             )
@@ -63,7 +63,7 @@ exportUI <- function(id) {
   )
 }
 
-exportServer <- function(id, dataset, genomic_store = NULL, session_artifacts = NULL) {
+exportServer <- function(id, dataset, session_artifacts = NULL) {
   moduleServer(id, function(input, output, session) {
     ns <- session$ns
 
@@ -80,11 +80,6 @@ exportServer <- function(id, dataset, genomic_store = NULL, session_artifacts = 
       batch_cancel(FALSE)
       log <- c("Batch export started:", format(Sys.time()))
       items <- c("Clinical dataset")
-      if (!is.null(genomic_store)) {
-        if (!is.null(genomic_store$maf)) items <- c(items, "MAF object")
-        if (!is.null(genomic_store$expr)) items <- c(items, "Expression matrix")
-        if (!is.null(genomic_store$de_results)) items <- c(items, "DE results")
-      }
       for (item in items) {
         if (isTRUE(batch_cancel())) {
           log <- c(log, "Aborted.")
@@ -143,18 +138,6 @@ exportServer <- function(id, dataset, genomic_store = NULL, session_artifacts = 
         if (!is.null(dataset())) {
           write.csv(dataset(), file.path(tmp, "clinical_data.csv"), row.names = FALSE)
         }
-        if (!is.null(genomic_store)) {
-          if (!is.null(genomic_store$de_results)) {
-            write.csv(genomic_store$de_results, file.path(tmp, "de_results.csv"), row.names = FALSE)
-          }
-          if (!is.null(genomic_store$expr)) {
-            write.csv(genomic_store$expr, file.path(tmp, "expression_matrix.csv"))
-          }
-          if (!is.null(genomic_store$maf_df)) {
-            write.csv(genomic_store$maf_df, file.path(tmp, "maf_data.csv"), row.names = FALSE)
-          }
-          saveRDS(reactiveValuesToList(genomic_store), file.path(tmp, "genomic_store.rds"))
-        }
         utils::zip(file, files = list.files(tmp, full.names = TRUE), flags = "-j")
         showNotification("Analysis bundle exported.", type = "message")
       }
@@ -193,14 +176,7 @@ exportServer <- function(id, dataset, genomic_store = NULL, session_artifacts = 
       cat("======================\n\n")
       cat("Date:", format(Sys.time(), "%Y-%m-%d %H:%M:%S"), "\n")
       cat("R Version:", R.version.string, "\n")
-      cat("Platform:", .Platform$OS.type, "\n\n")
-      if (!is.null(genomic_store)) {
-        cat("Genomic Store:\n")
-        cat("  MAF:", !is.null(genomic_store$maf), "\n")
-        cat("  Expression:", !is.null(genomic_store$expr), "\n")
-        cat("  Clinical:", !is.null(genomic_store$clinical), "\n")
-        cat("  CNV:", !is.null(genomic_store$cnv), "\n")
-      }
+      cat("Platform:", .Platform$OS.type, "\n")
     })
   })
 }

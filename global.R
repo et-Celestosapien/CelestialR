@@ -26,14 +26,13 @@ if (dir.exists(r_dir)) {
 }
 
 ONCODASH_LOAD <- load_oncodash_packages(
-  tiers = c("critical", "clinical", "molecular"),
+  tiers = c("critical", "clinical"),
   allow_install = oncodash_allow_install()
 )
 ONCODASH_TIERS <- tier_status(ONCODASH_LOAD)
 required_packages <- unique(c(
   ONCODASH_PACKAGES$critical,
-  ONCODASH_PACKAGES$clinical,
-  ONCODASH_PACKAGES$molecular
+  ONCODASH_PACKAGES$clinical
 ))
 unavailable_packages <- ONCODASH_LOAD$missing
 

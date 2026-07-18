@@ -31,7 +31,7 @@ run_startup_check <- function(app_root = detect_app_root()) {
   )
 
   load_result <- load_oncodash_packages(
-    tiers = c("critical", "clinical", "molecular"),
+    tiers = c("critical", "clinical"),
     allow_install = oncodash_allow_install()
   )
   tiers <- tier_status(load_result)

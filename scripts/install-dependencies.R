@@ -1,4 +1,4 @@
-# OncoDash R — install renv and all package tiers (CRAN + Bioconductor)
+# OncoDash R — install renv and all package tiers (CRAN)
 #
 # Usage: Rscript install-dependencies.R <app_root> [missing|update|locked]
 #   missing (default) — install only what is not in the project library
@@ -32,20 +32,13 @@ if (!file.exists("renv/activate.R")) {
 }
 
 source("renv/activate.R")
-bioc_ver <- if (requireNamespace("BiocManager", quietly = TRUE)) BiocManager::version() else "n/a"
 message("Project library: ", .libPaths()[1])
-message("R ", R.version.string, " / Bioconductor ", bioc_ver)
-
-if (!requireNamespace("BiocManager", quietly = TRUE)) {
-  message("Installing BiocManager into project library...")
-  renv::install("BiocManager", prompt = FALSE)
-}
-options(repos = BiocManager::repositories())
+message("R ", R.version.string)
 
 source(file.path("R", "dependencies.R"), local = FALSE)
 oncodash_clear_install_locks()
 
-all_pkgs <- unique(unlist(ONCODASH_PACKAGES[c("critical", "clinical", "molecular")]))
+all_pkgs <- unique(unlist(ONCODASH_PACKAGES[c("critical", "clinical")]))
 
 if (identical(mode, "locked")) {
   if (!file.exists("renv.lock")) {
@@ -75,7 +68,7 @@ if (identical(mode, "locked")) {
 
 message("Verifying tiers and installing any remaining packages...")
 result <- load_oncodash_packages(
-  tiers = c("critical", "clinical", "molecular"),
+  tiers = c("critical", "clinical"),
   allow_install = TRUE
 )
 tiers <- tier_status(result)
@@ -83,7 +76,6 @@ tiers <- tier_status(result)
 message("")
 message("Critical:  ", if (tiers$critical_ok) "OK" else paste("MISSING:", paste(tiers$critical_missing, collapse = ", ")))
 message("Clinical:  ", if (tiers$clinical_ok) "OK" else paste("missing:", paste(tiers$clinical_missing, collapse = ", ")))
-message("Molecular: ", if (tiers$molecular_ok) "OK" else paste("missing:", paste(tiers$molecular_missing, collapse = ", ")))
 
 if (length(result$missing) > 0) {
   message("")

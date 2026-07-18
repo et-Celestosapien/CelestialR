@@ -59,9 +59,7 @@ kmSurvivalUI <- function(id) {
       box(
         title = "KM Settings", status = "primary", solidHeader = TRUE, width = 3,
         h5("Survival Variables"),
-        uiOutput(ns("time_var_ui")),
-        uiOutput(ns("event_var_ui")),
-        uiOutput(ns("event_target_ui")),
+        survivalVarsUI(ns),
         hr(),
         uiOutput(ns("strata_ui")),
         uiOutput(ns("strata_filter_ui")),
@@ -224,21 +222,7 @@ kmSurvivalServer <- function(id, dataset, current_theme) {
     ns <- session$ns
 
     # --- UI Selectors ---
-    output$time_var_ui <- renderUI({
-      req(dataset())
-      selectInput(ns("time_var"), "Time Variable:", choices = names(dataset()))
-    })
-
-    output$event_var_ui <- renderUI({
-      req(dataset())
-      selectInput(ns("event_var"), "Event Variable:", choices = names(dataset()))
-    })
-
-    output$event_target_ui <- renderUI({
-      req(dataset(), input$event_var)
-      vals <- unique(na.omit(dataset()[[input$event_var]]))
-      selectInput(ns("event_target"), "Event Value:", choices = vals)
-    })
+    register_survival_vars(input, output, session, dataset)
 
     output$strata_ui <- renderUI({
       req(dataset())

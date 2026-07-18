@@ -8,9 +8,7 @@ rmstUI <- function(id) {
     fluidRow(
       box(
         title = "RMST Settings", status = "primary", solidHeader = TRUE, width = 3,
-        uiOutput(ns("time_var_ui")),
-        uiOutput(ns("event_var_ui")),
-        uiOutput(ns("event_target_ui")),
+        survivalVarsUI(ns),
         hr(),
         uiOutput(ns("group_var_ui")),
         numericInput(ns("tau"), "\u03C4 (Restriction Time, months):",
@@ -65,19 +63,7 @@ rmstServer <- function(id, dataset, current_theme) {
   moduleServer(id, function(input, output, session) {
     ns <- session$ns
 
-    output$time_var_ui <- renderUI({
-      req(dataset())
-      selectInput(ns("time_var"), "Time Variable:", choices = names(dataset()))
-    })
-    output$event_var_ui <- renderUI({
-      req(dataset())
-      selectInput(ns("event_var"), "Event Variable:", choices = names(dataset()))
-    })
-    output$event_target_ui <- renderUI({
-      req(dataset(), input$event_var)
-      vals <- unique(na.omit(dataset()[[input$event_var]]))
-      selectInput(ns("event_target"), "Event Value:", choices = vals)
-    })
+    register_survival_vars(input, output, session, dataset)
     output$group_var_ui <- renderUI({
       req(dataset())
       fac_cols <- get_factor_cols(dataset())

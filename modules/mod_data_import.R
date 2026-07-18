@@ -68,9 +68,22 @@ dataImportServer <- function(id, active_dataset = NULL) {
   moduleServer(id, function(input, output, session) {
     ns <- session$ns
 
+    max_import_size_mb <- 200
+    max_import_rows <- 500000
+
     raw_data <- reactive({
       req(input$dataFile)
       ext <- tolower(tools::file_ext(input$dataFile$name))
+
+      file_size_mb <- input$dataFile$size / (1024^2)
+      if (file_size_mb > max_import_size_mb) {
+        showNotification(
+          sprintf("'%s' is %.0f MB, which exceeds the %d MB import limit.",
+                  input$dataFile$name, file_size_mb, max_import_size_mb),
+          type = "error", duration = 8
+        )
+        return(NULL)
+      }
 
       tryCatch({
         df <- switch(ext,
@@ -84,6 +97,15 @@ dataImportServer <- function(id, active_dataset = NULL) {
             return(NULL)
           }
         )
+        if (nrow(df) > max_import_rows) {
+          showNotification(
+            sprintf("'%s' has %s rows, which exceeds the %s-row import limit.",
+                    input$dataFile$name, format(nrow(df), big.mark = ","),
+                    format(max_import_rows, big.mark = ",")),
+            type = "error", duration = 8
+          )
+          return(NULL)
+        }
         showNotification(
           paste0("Loaded '", input$dataFile$name, "' — ",
                  nrow(df), " rows, ", ncol(df), " variables."),

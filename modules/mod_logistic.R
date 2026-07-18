@@ -134,16 +134,7 @@ logisticServer <- function(id, dataset, current_theme) {
       df$outcome <- ifelse(df[[input$outcome_var]] == input$outcome_event, 1, 0)
 
       all_vars <- unique(c(input$uni_vars, input$multi_vars))
-      for (var in all_vars) {
-        if (is.factor(df[[var]]) || is.character(df[[var]])) {
-          df[[var]] <- as.factor(df[[var]])
-          ref_val <- input[[paste0("ref_", make.names(var))]]
-          if (!is.null(ref_val) && ref_val %in% levels(df[[var]])) {
-            df[[var]] <- relevel(df[[var]], ref = as.character(ref_val))
-          }
-        }
-      }
-      df
+      apply_releveling(df, all_vars, input)
     })
 
     # --- Univariate ---
@@ -174,7 +165,7 @@ logisticServer <- function(id, dataset, current_theme) {
       df <- lr_data()
       df_sub <- df %>% select(outcome, all_of(input$multi_vars)) %>% na.omit()
 
-      form <- as.formula(paste("outcome ~", paste(input$multi_vars, collapse = " + ")))
+      form <- safe_formula("outcome", input$multi_vars)
       glm(form, data = df_sub, family = binomial)
     })
 
@@ -439,7 +430,7 @@ logisticServer <- function(id, dataset, current_theme) {
         df <- lr_data()
         df_sub <- df %>% select(outcome, all_of(input$uni_vars)) %>% na.omit()
         results <- lapply(input$uni_vars, function(v) {
-          form <- as.formula(paste("outcome ~", v))
+          form <- safe_formula("outcome", v)
           fit <- glm(form, data = df_sub, family = binomial)
           broom::tidy(fit, exponentiate = TRUE, conf.int = TRUE)
         })

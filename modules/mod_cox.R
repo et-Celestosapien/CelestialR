@@ -16,9 +16,7 @@ coxUI <- function(id) {
       box(
         title = "Cox Regression Settings", status = "primary", solidHeader = TRUE, width = 3,
         h5("Survival Variables"),
-        uiOutput(ns("time_var_ui")),
-        uiOutput(ns("event_var_ui")),
-        uiOutput(ns("event_target_ui")),
+        survivalVarsUI(ns),
         hr(),
         uiOutput(ns("uni_vars_ui")),
         uiOutput(ns("multi_vars_ui")),
@@ -95,19 +93,7 @@ coxServer <- function(id, dataset, current_theme) {
     ns <- session$ns
 
     # --- Dynamic UI ---
-    output$time_var_ui <- renderUI({
-      req(dataset())
-      selectInput(ns("time_var"), "Time Variable:", choices = names(dataset()))
-    })
-    output$event_var_ui <- renderUI({
-      req(dataset())
-      selectInput(ns("event_var"), "Event Variable:", choices = names(dataset()))
-    })
-    output$event_target_ui <- renderUI({
-      req(dataset(), input$event_var)
-      vals <- unique(na.omit(dataset()[[input$event_var]]))
-      selectInput(ns("event_target"), "Event Value:", choices = vals)
-    })
+    register_survival_vars(input, output, session, dataset)
     output$uni_vars_ui <- renderUI({
       req(dataset())
       selectizeInput(ns("uni_vars"), "Univariate Variables:",
@@ -153,16 +139,7 @@ coxServer <- function(id, dataset, current_theme) {
       df$event <- ifelse(df[[input$event_var]] == input$event_target, 1, 0)
 
       all_vars <- unique(c(input$uni_vars, input$multi_vars))
-      for (var in all_vars) {
-        if (is.factor(df[[var]]) || is.character(df[[var]])) {
-          df[[var]] <- as.factor(df[[var]])
-          ref_val <- input[[paste0("ref_", make.names(var))]]
-          if (!is.null(ref_val) && ref_val %in% levels(df[[var]])) {
-            df[[var]] <- relevel(df[[var]], ref = as.character(ref_val))
-          }
-        }
-      }
-      df
+      apply_releveling(df, all_vars, input)
     }) %>% bindEvent(input$run_analysis)
 
     # --- Multivariate Fit ---
@@ -170,8 +147,7 @@ coxServer <- function(id, dataset, current_theme) {
       req(cox_df(), input$multi_vars)
       df <- cox_df()
       df_sub <- df %>% select(time, event, all_of(input$multi_vars)) %>% na.omit()
-      form <- as.formula(paste("Surv(time, event) ~",
-                               paste(input$multi_vars, collapse = " + ")))
+      form <- safe_formula("Surv(time, event)", input$multi_vars)
       tryCatch(coxph(form, data = df_sub), error = function(e) {
         showNotification(paste("Multivariate Cox failed:", e$message), type = "error")
         NULL
@@ -184,7 +160,7 @@ coxServer <- function(id, dataset, current_theme) {
       fits <- list()
       for (v in input$uni_vars) {
         df_sub <- df %>% select(time, event, all_of(v)) %>% na.omit()
-        form <- as.formula(paste("Surv(time, event) ~", v))
+        form <- safe_formula("Surv(time, event)", v)
         fits[[v]] <- tryCatch(coxph(form, data = df_sub), error = function(e) NULL)
       }
       fits
@@ -258,7 +234,7 @@ coxServer <- function(id, dataset, current_theme) {
         rows <- lapply(input$uni_vars, function(v) {
           df_sub <- df %>% select(time, event, all_of(v)) %>% na.omit()
           fit <- tryCatch(
-            coxph(as.formula(paste("Surv(time, event) ~", v)), data = df_sub),
+            coxph(safe_formula("Surv(time, event)", v), data = df_sub),
             error = function(e) NULL
           )
           if (is.null(fit)) return(NULL)

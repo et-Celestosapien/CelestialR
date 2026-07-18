@@ -231,6 +231,55 @@ pkg_available <- function(pkg) {
   requireNamespace(pkg, quietly = TRUE)
 }
 
+#' Shared Time/Event/Event-value picker UI, used by every survival module
+survivalVarsUI <- function(ns) {
+  tagList(
+    uiOutput(ns("time_var_ui")),
+    uiOutput(ns("event_var_ui")),
+    uiOutput(ns("event_target_ui"))
+  )
+}
+
+#' Wire the Time/Event/Event-value renderUI outputs onto a module's own
+#' `output`, for use alongside survivalVarsUI()
+register_survival_vars <- function(input, output, session, dataset) {
+  ns <- session$ns
+  output$time_var_ui <- renderUI({
+    req(dataset())
+    selectInput(ns("time_var"), "Time Variable:", choices = names(dataset()))
+  })
+  output$event_var_ui <- renderUI({
+    req(dataset())
+    selectInput(ns("event_var"), "Event Variable:", choices = names(dataset()))
+  })
+  output$event_target_ui <- renderUI({
+    req(dataset(), input$event_var)
+    vals <- unique(na.omit(dataset()[[input$event_var]]))
+    selectInput(ns("event_target"), "Event Value:", choices = vals)
+  })
+}
+
+#' Relevel each factor/character column in `vars` to the level chosen via
+#' its `ref_<var>` input (from a reference-level picker UI), if any
+apply_releveling <- function(df, vars, input) {
+  for (var in vars) {
+    if (is.factor(df[[var]]) || is.character(df[[var]])) {
+      df[[var]] <- as.factor(df[[var]])
+      ref_val <- input[[paste0("ref_", make.names(var))]]
+      if (!is.null(ref_val) && ref_val %in% levels(df[[var]])) {
+        df[[var]] <- relevel(df[[var]], ref = as.character(ref_val))
+      }
+    }
+  }
+  df
+}
+
+#' Build a formula from a response string and a vector of column names,
+#' backtick-quoting each term so names with spaces/symbols survive
+safe_formula <- function(lhs, vars) {
+  reformulate(sprintf("`%s`", vars), response = lhs)
+}
+
 #' Add median survival labels to a KM plot
 add_median_labels <- function(surv_plot, fit, label_prefix = "", show_ci = FALSE) {
   med <- surv_median(fit)

@@ -146,7 +146,7 @@ competingRisksServer <- function(id, dataset, current_theme) {
       form <- if (input$group_var == "None") {
         Surv(time, as.factor(event_status)) ~ 1
       } else {
-        as.formula(paste("Surv(time, as.factor(event_status)) ~", input$group_var))
+        safe_formula("Surv(time, as.factor(event_status))", input$group_var)
       }
       cuminc(form, data = df)
     })
@@ -204,10 +204,7 @@ competingRisksServer <- function(id, dataset, current_theme) {
       req(cr_data(), input$fg_vars)
       validate(need(length(input$fg_vars) > 0, "Select covariates for Fine-Gray model."))
       df <- cr_data()
-      form <- as.formula(paste(
-        "Surv(time, event_status == 1) ~",
-        paste(input$fg_vars, collapse = " + ")
-      ))
+      form <- safe_formula("Surv(time, event_status == 1)", input$fg_vars)
       fit <- tryCatch({
         tidycmprsk::crr(form, data = df)
       }, error = function(e) NULL)
@@ -255,7 +252,7 @@ competingRisksServer <- function(id, dataset, current_theme) {
       content = function(file) {
         req(cr_data(), input$fg_vars)
         df <- cr_data()
-        form <- as.formula(paste("Surv(time, event_status == 1) ~", paste(input$fg_vars, collapse = " + ")))
+        form <- safe_formula("Surv(time, event_status == 1)", input$fg_vars)
         fit <- tidycmprsk::crr(form, data = df)
         write.csv(broom::tidy(fit, exponentiate = TRUE), file)
       }
@@ -279,10 +276,7 @@ competingRisksServer <- function(id, dataset, current_theme) {
       if (length(input$fg_vars %||% character(0)) == 0) return(NULL)
       req(cr_data(), input$fg_vars)
       df <- cr_data()
-      form <- as.formula(paste(
-        "Surv(time, event_status == 1) ~",
-        paste(input$fg_vars, collapse = " + ")
-      ))
+      form <- safe_formula("Surv(time, event_status == 1)", input$fg_vars)
       tryCatch(tidycmprsk::crr(form, data = df), error = function(e) NULL)
     })
 

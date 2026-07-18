@@ -8,9 +8,7 @@ phTestUI <- function(id) {
     fluidRow(
       box(
         title = "PH Assumption Settings", status = "primary", solidHeader = TRUE, width = 3,
-        uiOutput(ns("time_var_ui")),
-        uiOutput(ns("event_var_ui")),
-        uiOutput(ns("event_target_ui")),
+        survivalVarsUI(ns),
         hr(),
         uiOutput(ns("ph_vars_ui")),
         uiOutput(ns("ref_levels_ui")),
@@ -67,19 +65,7 @@ phTestServer <- function(id, dataset, current_theme) {
   moduleServer(id, function(input, output, session) {
     ns <- session$ns
 
-    output$time_var_ui <- renderUI({
-      req(dataset())
-      selectInput(ns("time_var"), "Time Variable:", choices = names(dataset()))
-    })
-    output$event_var_ui <- renderUI({
-      req(dataset())
-      selectInput(ns("event_var"), "Event Variable:", choices = names(dataset()))
-    })
-    output$event_target_ui <- renderUI({
-      req(dataset(), input$event_var)
-      vals <- unique(na.omit(dataset()[[input$event_var]]))
-      selectInput(ns("event_target"), "Event Value:", choices = vals)
-    })
+    register_survival_vars(input, output, session, dataset)
     output$ph_vars_ui <- renderUI({
       req(dataset())
       selectizeInput(ns("ph_vars"), "Variables for PH Test:", choices = names(dataset()), multiple = TRUE)
@@ -115,21 +101,12 @@ phTestServer <- function(id, dataset, current_theme) {
       df <- as.data.frame(dataset())
       df$time <- as.numeric(df[[input$time_var]])
       df$event <- ifelse(df[[input$event_var]] == input$event_target, 1, 0)
-
-      for (var in input$ph_vars) {
-        if (is.factor(df[[var]]) || is.character(df[[var]])) {
-          df[[var]] <- as.factor(df[[var]])
-          ref_val <- input[[paste0("ref_", make.names(var))]]
-          if (!is.null(ref_val) && ref_val %in% levels(df[[var]])) {
-            df[[var]] <- relevel(df[[var]], ref = as.character(ref_val))
-          }
-        }
-      }
+      df <- apply_releveling(df, input$ph_vars, input)
 
       df_sub <- df %>% select(time, event, all_of(input$ph_vars)) %>% na.omit()
       validate(need(nrow(df_sub) > 0, "No complete cases."))
 
-      form <- as.formula(paste("Surv(time, event) ~", paste(input$ph_vars, collapse = " + ")))
+      form <- safe_formula("Surv(time, event)", input$ph_vars)
       fit <- coxph(form, data = df_sub)
       cox.zph(fit)
     })

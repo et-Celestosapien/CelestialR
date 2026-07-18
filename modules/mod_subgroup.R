@@ -8,9 +8,7 @@ subgroupUI <- function(id) {
     fluidRow(
       box(
         title = "Subgroup Analysis Settings", status = "primary", solidHeader = TRUE, width = 3,
-        uiOutput(ns("time_var_ui")),
-        uiOutput(ns("event_var_ui")),
-        uiOutput(ns("event_target_ui")),
+        survivalVarsUI(ns),
         hr(),
         uiOutput(ns("treatment_var_ui")),
         uiOutput(ns("subgroup_vars_ui")),
@@ -53,19 +51,7 @@ subgroupServer <- function(id, dataset, current_theme) {
   moduleServer(id, function(input, output, session) {
     ns <- session$ns
 
-    output$time_var_ui <- renderUI({
-      req(dataset())
-      selectInput(ns("time_var"), "Time Variable:", choices = names(dataset()))
-    })
-    output$event_var_ui <- renderUI({
-      req(dataset())
-      selectInput(ns("event_var"), "Event Variable:", choices = names(dataset()))
-    })
-    output$event_target_ui <- renderUI({
-      req(dataset(), input$event_var)
-      vals <- unique(na.omit(dataset()[[input$event_var]]))
-      selectInput(ns("event_target"), "Event Value:", choices = vals)
-    })
+    register_survival_vars(input, output, session, dataset)
     output$treatment_var_ui <- renderUI({
       req(dataset())
       fac_cols <- get_factor_cols(dataset())
@@ -114,7 +100,7 @@ subgroupServer <- function(id, dataset, current_theme) {
           df_sg <- df[!is.na(df[[sg_var]]), ]
           sg_levels <- levels(as.factor(df_sg[[sg_var]]))
 
-          int_form <- as.formula(paste("Surv(time, event) ~ treatment *", sg_var))
+          int_form <- reformulate(paste0("treatment * `", sg_var, "`"), response = "Surv(time, event)")
           int_fit <- coxph(int_form, data = df_sg)
           int_test <- anova(int_fit)
           int_p <- tail(int_test$`Pr(>|Chi|)`, 1)

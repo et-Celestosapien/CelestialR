@@ -10,9 +10,9 @@ dataImportUI <- function(id) {
         title = "Upload Dataset", status = "primary", solidHeader = TRUE,
         width = 4,
         fileInput(ns("dataFile"), "Choose File",
-                  accept = c(".sav", ".csv", ".xlsx", ".xls", ".dta", ".rds")),
+                  accept = c(".sav", ".csv", ".xlsx", ".xls", ".dta")),
         tags$small(class = "text-muted",
-                   "Supported: SPSS (.sav), CSV, Excel (.xlsx), Stata (.dta), R (.rds)"),
+                   "Supported: SPSS (.sav), CSV, Excel (.xlsx), Stata (.dta)"),
         hr(),
         uiOutput(ns("dataset_summary"))
       ),
@@ -79,7 +79,6 @@ dataImportServer <- function(id, active_dataset = NULL) {
           "xlsx" = readxl::read_excel(input$dataFile$datapath),
           "xls"  = readxl::read_excel(input$dataFile$datapath),
           "dta" = haven::as_factor(haven::read_dta(input$dataFile$datapath)),
-          "rds" = readRDS(input$dataFile$datapath),
           {
             showNotification("Unsupported file format.", type = "error")
             return(NULL)

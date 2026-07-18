@@ -119,6 +119,26 @@ coxServer <- function(id, dataset, current_theme) {
                      choices = names(dataset()), multiple = TRUE)
     })
 
+    output$ref_levels_ui <- renderUI({
+      req(dataset())
+      df <- as.data.frame(dataset())
+      all_vars <- unique(c(input$uni_vars, input$multi_vars))
+      if (length(all_vars) == 0) return(NULL)
+
+      ui_list <- list()
+      for (var in all_vars) {
+        if (is.factor(df[[var]]) || is.character(df[[var]])) {
+          lvls <- levels(as.factor(df[[var]]))
+          ui_list[[var]] <- selectInput(
+            ns(paste0("ref_", make.names(var))),
+            paste("Reference for", var, ":"),
+            choices = lvls, selected = lvls[1]
+          )
+        }
+      }
+      if (length(ui_list) > 0) tagList(hr(), h5("Reference Categories"), ui_list)
+    })
+
     # --- Reset Logic ---
     observeEvent(input$reset_module, {
       updateSelectizeInput(session, "uni_vars", selected = character(0))
@@ -163,8 +183,9 @@ coxServer <- function(id, dataset, current_theme) {
       df <- cox_df()
       fits <- list()
       for (v in input$uni_vars) {
+        df_sub <- df %>% select(time, event, all_of(v)) %>% na.omit()
         form <- as.formula(paste("Surv(time, event) ~", v))
-        fits[[v]] <- tryCatch(coxph(form, data = df %>% na.omit()), error = function(e) NULL)
+        fits[[v]] <- tryCatch(coxph(form, data = df_sub), error = function(e) NULL)
       }
       fits
     })
@@ -235,8 +256,9 @@ coxServer <- function(id, dataset, current_theme) {
         req(cox_df(), input$uni_vars)
         df <- cox_df()
         rows <- lapply(input$uni_vars, function(v) {
+          df_sub <- df %>% select(time, event, all_of(v)) %>% na.omit()
           fit <- tryCatch(
-            coxph(as.formula(paste("Surv(time, event) ~", v)), data = df %>% na.omit()),
+            coxph(as.formula(paste("Surv(time, event) ~", v)), data = df_sub),
             error = function(e) NULL
           )
           if (is.null(fit)) return(NULL)

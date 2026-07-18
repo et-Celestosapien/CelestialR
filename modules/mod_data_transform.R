@@ -288,7 +288,7 @@ dataTransformServer <- function(id, dataset) {
       req(transformed_data(), input$compute_expr)
       tryCatch({
         df <- transformed_data()
-        res <- eval(parse(text = input$compute_expr), envir = df)
+        res <- safe_eval_transform(input$compute_expr, df)
         cat("Result Preview (first 10):\n")
         print(head(res, 10))
       }, error = function(e) cat("Error in expression:", e$message))
@@ -298,7 +298,7 @@ dataTransformServer <- function(id, dataset) {
       req(transformed_data(), input$compute_name, input$compute_expr)
       tryCatch({
         df <- transformed_data()
-        res <- eval(parse(text = input$compute_expr), envir = df)
+        res <- safe_eval_transform(input$compute_expr, df)
         df[[input$compute_name]] <- res
         transformed_data(df)
         showNotification(paste0("Computed variable '", input$compute_name, "'"),

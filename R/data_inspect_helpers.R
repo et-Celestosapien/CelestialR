@@ -2,6 +2,42 @@
 # Data inspection helpers — Variable Inspector & Missing Data summaries
 # ============================================================================
 
+#' Whitelisted functions/operators for the Data Transform "Compute" box.
+#' Only these calls (plus data-frame column references) may appear in a
+#' user-typed expression; assignment, `::`, and arbitrary function calls
+#' (e.g. system(), eval(), get()) are rejected before eval() ever runs.
+.safe_eval_allowed_fns <- c(
+  "+", "-", "*", "/", "^", "%%", "%/%",
+  "<", ">", "<=", ">=", "==", "!=", "&", "&&", "|", "||", "!", "~",
+  "(", "[", "[[", "c",
+  "log", "log2", "log10", "sqrt", "abs", "exp", "round",
+  "ifelse", "case_when", "as.numeric", "as.factor", "as.character",
+  "is.na", "pmin", "pmax"
+)
+
+#' Recursively reject any call not in .safe_eval_allowed_fns
+.safe_eval_check <- function(e) {
+  if (is.call(e)) {
+    fn <- e[[1]]
+    if (!is.symbol(fn) || !(as.character(fn) %in% .safe_eval_allowed_fns)) {
+      stop("Expression uses a disallowed function or operator: ",
+           if (is.symbol(fn)) as.character(fn) else deparse(fn), call. = FALSE)
+    }
+    for (arg in as.list(e)[-1]) .safe_eval_check(arg)
+  }
+  invisible(TRUE)
+}
+
+#' Parse and evaluate a user "Compute" expression against a data frame,
+#' rejecting anything outside the fixed whitelist above before eval() runs.
+safe_eval_transform <- function(expr_text, df) {
+  parsed <- tryCatch(parse(text = expr_text), error = function(e) {
+    stop("Could not parse expression: ", conditionMessage(e), call. = FALSE)
+  })
+  for (e in parsed) .safe_eval_check(e)
+  eval(parsed, envir = df)
+}
+
 #' Coerce a single value to a short display string
 .safe_display <- function(x, max_len = 40L) {
   if (length(x) != 1L || is.na(x)) return("")

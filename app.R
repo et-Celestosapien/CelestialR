@@ -85,7 +85,20 @@ if (!ONCODASH_HEALTH$launch_ok) {
             menuSubItem("Competing Risks", tabName = "tab_competing", icon = icon("code-branch")),
             menuSubItem("Landmark", tabName = "tab_landmark", icon = icon("clock")),
             menuSubItem("RMST", tabName = "tab_rmst", icon = icon("ruler-horizontal")),
-            menuSubItem("Subgroup Analysis", tabName = "tab_subgroup", icon = icon("sitemap"))
+            menuSubItem("Subgroup Analysis", tabName = "tab_subgroup", icon = icon("sitemap")),
+            if (tab_ok("tab_nomogram")) menuSubItem("Nomogram", tabName = "tab_nomogram", icon = icon("compass"))
+          )
+        },
+        if (any(c(tab_ok("tab_study_design"), tab_ok("tab_power")))) {
+          menuItem("Causal & Design", icon = icon("clipboard-list"), startExpanded = FALSE,
+            if (tab_ok("tab_study_design")) menuSubItem("CONSORT & Arm Balance", tabName = "tab_study_design", icon = icon("sitemap")),
+            if (tab_ok("tab_power")) menuSubItem("Sample Size / Power", tabName = "tab_power", icon = icon("calculator"))
+          )
+        },
+        if (any(c(tab_ok("tab_dose_tox"), tab_ok("tab_ae_summary")))) {
+          menuItem("Toxicity", icon = icon("briefcase-medical"), startExpanded = FALSE,
+            if (tab_ok("tab_dose_tox")) menuSubItem("Dose-Toxicity Correlation", tabName = "tab_dose_tox", icon = icon("radiation")),
+            if (tab_ok("tab_ae_summary")) menuSubItem("AE Summary (CTCAE)", tabName = "tab_ae_summary", icon = icon("notes-medical"))
           )
         },
         menuItem("Oncology", icon = icon("ribbon"), startExpanded = FALSE,
@@ -159,6 +172,11 @@ if (!ONCODASH_HEALTH$launch_ok) {
         if (tab_ok("tab_km")) tabItem(tabName = "tab_landmark", landmarkUI("landmark")),
         if (tab_ok("tab_km")) tabItem(tabName = "tab_rmst", rmstUI("rmst")),
         if (tab_ok("tab_km")) tabItem(tabName = "tab_subgroup", subgroupUI("subgroup")),
+        if (tab_ok("tab_nomogram")) tabItem(tabName = "tab_nomogram", nomogramUI("nomogram")),
+        if (tab_ok("tab_study_design")) tabItem(tabName = "tab_study_design", studyDesignUI("study_design")),
+        if (tab_ok("tab_power")) tabItem(tabName = "tab_power", powerUI("power")),
+        if (tab_ok("tab_dose_tox")) tabItem(tabName = "tab_dose_tox", doseToxicityUI("dose_tox")),
+        if (tab_ok("tab_ae_summary")) tabItem(tabName = "tab_ae_summary", aeSummaryUI("ae_summary")),
         tabItem(tabName = "tab_response", responseUI("response")),
         tabItem(tabName = "tab_health", healthUI("health")),
         tabItem(tabName = "tab_export", exportUI("export"))
@@ -210,6 +228,11 @@ if (!ONCODASH_HEALTH$launch_ok) {
       rmstServer("rmst", dataset, reactive(input$current_theme))
       subgroupServer("subgroup", dataset, reactive(input$current_theme))
     }
+    if (tab_ok("tab_nomogram")) nomogramServer("nomogram", dataset, reactive(input$current_theme))
+    if (tab_ok("tab_study_design")) studyDesignServer("study_design", dataset, reactive(input$current_theme))
+    if (tab_ok("tab_power")) powerServer("power", dataset, reactive(input$current_theme))
+    if (tab_ok("tab_dose_tox")) doseToxicityServer("dose_tox", dataset, reactive(input$current_theme))
+    if (tab_ok("tab_ae_summary")) aeSummaryServer("ae_summary", dataset, reactive(input$current_theme))
 
     responseServer("response", dataset, reactive(input$current_theme))
 

@@ -25,6 +25,7 @@ Imports:
 Suggests:
     testthat (>= 3.0.0),
     renv,
+    broom.helpers,
     survminer,
     ggsurvfit,
     tidycmprsk,
@@ -34,5 +35,4 @@ Suggests:
     MatchIt,
     cobalt,
     pwr,
-    regplot,
-    consort
+    rms

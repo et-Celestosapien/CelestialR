@@ -10,10 +10,10 @@ ONCODASH_PACKAGES <- list(
   ),
   clinical = c(
     "haven", "readxl", "writexl", "forcats", "stringr", "lubridate",
-    "gtsummary", "gt", "ggrepel", "patchwork", "corrplot", "GGally",
+    "gtsummary", "broom.helpers", "gt", "ggrepel", "patchwork", "corrplot", "GGally",
     "survminer", "car", "nortest", "moments", "DescTools", "effectsize",
     "rstatix", "cmprsk", "survRM2", "tidycmprsk", "ggsurvfit", "pROC",
-    "officer", "flextable", "MatchIt", "cobalt", "pwr", "regplot", "consort"
+    "officer", "flextable", "MatchIt", "cobalt", "pwr", "rms"
   )
 )
 
@@ -36,7 +36,7 @@ ONCODASH_TAB_REQUIREMENTS <- list(
   tab_nomogram     = "clinical",
   tab_psm          = "clinical",
   tab_study_design = "clinical",
-  tab_power        = "critical",
+  tab_power        = "clinical",
   tab_dose_tox     = "clinical",
   tab_ae_summary   = "critical",
   tab_response     = "critical",
@@ -96,6 +96,12 @@ install_oncodash_package <- function(pkg) {
   pkg %in% rownames(installed.packages())
 }
 
+#' Packages that must be namespace-loaded only, never attached to the
+#' search path: they export functions that collide with core Shiny/tidyverse
+#' names (e.g. rms::validate masks shiny::validate, used unqualified
+#' throughout the app). All app code calls into these packages via `::`.
+ONCODASH_NAMESPACE_ONLY <- c("rms")
+
 #' Load packages for a tier; optionally install missing in dev mode
 load_oncodash_packages <- function(tiers = c("critical", "clinical"),
                                    allow_install = oncodash_allow_install()) {
@@ -112,9 +118,13 @@ load_oncodash_packages <- function(tiers = c("critical", "clinical"),
       }
     }
     status[[pkg]] <- tryCatch({
-      suppressPackageStartupMessages(
-        require(pkg, character.only = TRUE, quietly = TRUE)
-      )
+      if (pkg %in% ONCODASH_NAMESPACE_ONLY) {
+        requireNamespace(pkg, quietly = TRUE)
+      } else {
+        suppressPackageStartupMessages(
+          require(pkg, character.only = TRUE, quietly = TRUE)
+        )
+      }
     }, error = function(e) FALSE)
   }
 

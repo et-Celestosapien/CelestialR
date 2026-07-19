@@ -275,9 +275,38 @@ apply_releveling <- function(df, vars, input) {
 }
 
 #' Build a formula from a response string and a vector of column names,
-#' backtick-quoting each term so names with spaces/symbols survive
+#' backtick-quoting each term so names with spaces/symbols survive.
+#' env = parent.frame() is required (not reformulate()'s own default,
+#' which would bind to this function's own dead frame): some model fits
+#' (e.g. coxph(..., robust = TRUE)) re-derive their model frame via
+#' environment(formula) to resolve weights/data, so the formula must
+#' carry the caller's environment, not safe_formula()'s.
 safe_formula <- function(lhs, vars) {
-  reformulate(sprintf("`%s`", vars), response = lhs)
+  reformulate(sprintf("`%s`", vars), response = lhs, env = parent.frame())
+}
+
+#' Resolve which dataset an analysis module should use: the shared working
+#' dataset, or (if requested and available) the PSM module's matched/
+#' weighted cohort. Returns list(data=, weights_col=) — weights_col is NULL
+#' when using the plain dataset.
+resolve_analysis_dataset <- function(dataset, psm_store, use_psm) {
+  if (!is.null(psm_store) && isTRUE(use_psm) && isTRUE(psm_store$ready) && !is.null(psm_store$matched_data)) {
+    list(data = psm_store$matched_data, weights_col = psm_store$weights_col)
+  } else {
+    list(data = dataset(), weights_col = NULL)
+  }
+}
+
+#' Conditional "Use propensity-matched/weighted cohort" checkbox, shown
+#' only once the PSM module has produced a ready cohort
+psm_toggle_ui <- function(ns, psm_store) {
+  renderUI({
+    if (is.null(psm_store) || !isTRUE(psm_store$ready)) return(NULL)
+    tagList(
+      hr(),
+      checkboxInput(ns("use_psm"), "Use propensity-matched/weighted cohort", value = FALSE)
+    )
+  })
 }
 
 #' Add median survival labels to a KM plot

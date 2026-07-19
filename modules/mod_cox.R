@@ -17,6 +17,7 @@ coxUI <- function(id) {
         title = "Cox Regression Settings", status = "primary", solidHeader = TRUE, width = 3,
         h5("Survival Variables"),
         survivalVarsUI(ns),
+        uiOutput(ns("use_psm_ui")),
         hr(),
         uiOutput(ns("uni_vars_ui")),
         uiOutput(ns("multi_vars_ui")),
@@ -88,12 +89,13 @@ coxUI <- function(id) {
   )
 }
 
-coxServer <- function(id, dataset, current_theme) {
+coxServer <- function(id, dataset, current_theme, psm_store = NULL) {
   moduleServer(id, function(input, output, session) {
     ns <- session$ns
 
     # --- Dynamic UI ---
     register_survival_vars(input, output, session, dataset)
+    output$use_psm_ui <- psm_toggle_ui(ns, psm_store)
     output$uni_vars_ui <- renderUI({
       req(dataset())
       selectizeInput(ns("uni_vars"), "Univariate Variables:",
@@ -134,21 +136,29 @@ coxServer <- function(id, dataset, current_theme) {
     # --- Prepared data ---
     cox_df <- reactive({
       req(dataset(), input$time_var, input$event_var, input$event_target)
-      df <- as.data.frame(dataset())
+      src <- resolve_analysis_dataset(dataset, psm_store, input$use_psm)
+      df <- as.data.frame(src$data)
       df$time <- as.numeric(df[[input$time_var]])
       df$event <- ifelse(df[[input$event_var]] == input$event_target, 1, 0)
 
       all_vars <- unique(c(input$uni_vars, input$multi_vars))
-      apply_releveling(df, all_vars, input)
+      df <- apply_releveling(df, all_vars, input)
+      attr(df, "psm_weights_col") <- src$weights_col
+      df
     }) %>% bindEvent(input$run_analysis)
 
     # --- Multivariate Fit ---
     multi_fit <- reactive({
       req(cox_df(), input$multi_vars)
       df <- cox_df()
-      df_sub <- df %>% select(time, event, all_of(input$multi_vars)) %>% na.omit()
+      wcol <- attr(df, "psm_weights_col")
+      cols <- c("time", "event", input$multi_vars, if (!is.null(wcol)) wcol)
+      df_sub <- df %>% select(all_of(cols)) %>% na.omit()
       form <- safe_formula("Surv(time, event)", input$multi_vars)
-      tryCatch(coxph(form, data = df_sub), error = function(e) {
+      tryCatch({
+        if (!is.null(wcol)) coxph(form, data = df_sub, weights = df_sub[[wcol]], robust = TRUE)
+        else coxph(form, data = df_sub)
+      }, error = function(e) {
         showNotification(paste("Multivariate Cox failed:", e$message), type = "error")
         NULL
       })
@@ -157,11 +167,16 @@ coxServer <- function(id, dataset, current_theme) {
     uni_fits <- reactive({
       req(cox_df(), input$uni_vars)
       df <- cox_df()
+      wcol <- attr(df, "psm_weights_col")
       fits <- list()
       for (v in input$uni_vars) {
-        df_sub <- df %>% select(time, event, all_of(v)) %>% na.omit()
+        cols <- c("time", "event", v, if (!is.null(wcol)) wcol)
+        df_sub <- df %>% select(all_of(cols)) %>% na.omit()
         form <- safe_formula("Surv(time, event)", v)
-        fits[[v]] <- tryCatch(coxph(form, data = df_sub), error = function(e) NULL)
+        fits[[v]] <- tryCatch({
+          if (!is.null(wcol)) coxph(form, data = df_sub, weights = df_sub[[wcol]], robust = TRUE)
+          else coxph(form, data = df_sub)
+        }, error = function(e) NULL)
       }
       fits
     })
@@ -231,12 +246,14 @@ coxServer <- function(id, dataset, current_theme) {
       content = function(file) {
         req(cox_df(), input$uni_vars)
         df <- cox_df()
+        wcol <- attr(df, "psm_weights_col")
         rows <- lapply(input$uni_vars, function(v) {
-          df_sub <- df %>% select(time, event, all_of(v)) %>% na.omit()
-          fit <- tryCatch(
-            coxph(safe_formula("Surv(time, event)", v), data = df_sub),
-            error = function(e) NULL
-          )
+          cols <- c("time", "event", v, if (!is.null(wcol)) wcol)
+          df_sub <- df %>% select(all_of(cols)) %>% na.omit()
+          fit <- tryCatch({
+            if (!is.null(wcol)) coxph(safe_formula("Surv(time, event)", v), data = df_sub, weights = df_sub[[wcol]], robust = TRUE)
+            else coxph(safe_formula("Surv(time, event)", v), data = df_sub)
+          }, error = function(e) NULL)
           if (is.null(fit)) return(NULL)
           broom::tidy(fit, exponentiate = TRUE) %>% mutate(variable = v)
         })

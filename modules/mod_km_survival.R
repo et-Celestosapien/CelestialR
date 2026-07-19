@@ -60,6 +60,7 @@ kmSurvivalUI <- function(id) {
         title = "KM Settings", status = "primary", solidHeader = TRUE, width = 3,
         h5("Survival Variables"),
         survivalVarsUI(ns),
+        uiOutput(ns("use_psm_ui")),
         hr(),
         uiOutput(ns("strata_ui")),
         uiOutput(ns("strata_filter_ui")),
@@ -217,12 +218,13 @@ kmSurvivalUI <- function(id) {
   )
 }
 
-kmSurvivalServer <- function(id, dataset, current_theme) {
+kmSurvivalServer <- function(id, dataset, current_theme, psm_store = NULL) {
   moduleServer(id, function(input, output, session) {
     ns <- session$ns
 
     # --- UI Selectors ---
     register_survival_vars(input, output, session, dataset)
+    output$use_psm_ui <- psm_toggle_ui(ns, psm_store)
 
     output$strata_ui <- renderUI({
       req(dataset())
@@ -288,7 +290,9 @@ kmSurvivalServer <- function(id, dataset, current_theme) {
     # --- Prepared data ---
     km_data <- reactive({
       req(dataset(), input$time_var, input$event_var, input$event_target, input$strata_var)
-      df_raw <- as.data.frame(dataset())
+      src <- resolve_analysis_dataset(dataset, psm_store, input$use_psm)
+      df_raw <- as.data.frame(src$data)
+      wcol <- src$weights_col
 
       if (isTRUE(input$strata_var == "None")) {
         df_clean <- df_raw[!is.na(df_raw[[input$time_var]]) & !is.na(df_raw[[input$event_var]]), ]
@@ -296,7 +300,8 @@ kmSurvivalServer <- function(id, dataset, current_theme) {
           time = as.numeric(df_clean[[input$time_var]]),
           event = ifelse(df_clean[[input$event_var]] == input$event_target, 1, 0)
         )
-        list(data = df_plot, formula = as.formula("Surv(time, event) ~ 1"), stratified = FALSE)
+        if (!is.null(wcol)) df_plot$weights <- df_clean[[wcol]]
+        list(data = df_plot, formula = as.formula("Surv(time, event) ~ 1"), stratified = FALSE, weights_col = wcol)
       } else {
         df_clean <- df_raw[!is.na(df_raw[[input$time_var]]) &
                              !is.na(df_raw[[input$event_var]]) &
@@ -312,6 +317,7 @@ kmSurvivalServer <- function(id, dataset, current_theme) {
           event = ifelse(df_clean[[input$event_var]] == input$event_target, 1, 0),
           strata = as.factor(as.character(df_clean[[input$strata_var]]))
         )
+        if (!is.null(wcol)) df_plot$weights <- df_clean[[wcol]]
 
         lvls <- levels(df_plot$strata)
         new_labels <- sapply(lvls, function(lvl) {
@@ -321,13 +327,15 @@ kmSurvivalServer <- function(id, dataset, current_theme) {
         levels(df_plot$strata) <- new_labels
         validate(need(length(lvls) >= 2, "Select at least 2 strata groups for comparison."))
 
-        list(data = df_plot, formula = as.formula("Surv(time, event) ~ strata"), stratified = TRUE)
+        list(data = df_plot, formula = as.formula("Surv(time, event) ~ strata"), stratified = TRUE, weights_col = wcol)
       }
     }) %>% bindEvent(input$run_analysis)
 
     km_fit <- reactive({
       req(km_data())
-      surv_fit(km_data()$formula, data = km_data()$data)
+      kd <- km_data()
+      if (!is.null(kd$weights_col)) surv_fit(kd$formula, data = kd$data, weights = kd$data$weights)
+      else surv_fit(kd$formula, data = kd$data)
     })
 
     # --- Plotting ---

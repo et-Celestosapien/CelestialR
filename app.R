@@ -89,8 +89,9 @@ if (!ONCODASH_HEALTH$launch_ok) {
             if (tab_ok("tab_nomogram")) menuSubItem("Nomogram", tabName = "tab_nomogram", icon = icon("compass"))
           )
         },
-        if (any(c(tab_ok("tab_study_design"), tab_ok("tab_power")))) {
+        if (any(c(tab_ok("tab_psm"), tab_ok("tab_study_design"), tab_ok("tab_power")))) {
           menuItem("Causal & Design", icon = icon("clipboard-list"), startExpanded = FALSE,
+            if (tab_ok("tab_psm")) menuSubItem("Propensity Score Matching", tabName = "tab_psm", icon = icon("balance-scale")),
             if (tab_ok("tab_study_design")) menuSubItem("CONSORT & Arm Balance", tabName = "tab_study_design", icon = icon("sitemap")),
             if (tab_ok("tab_power")) menuSubItem("Sample Size / Power", tabName = "tab_power", icon = icon("calculator"))
           )
@@ -173,6 +174,7 @@ if (!ONCODASH_HEALTH$launch_ok) {
         if (tab_ok("tab_km")) tabItem(tabName = "tab_rmst", rmstUI("rmst")),
         if (tab_ok("tab_km")) tabItem(tabName = "tab_subgroup", subgroupUI("subgroup")),
         if (tab_ok("tab_nomogram")) tabItem(tabName = "tab_nomogram", nomogramUI("nomogram")),
+        if (tab_ok("tab_psm")) tabItem(tabName = "tab_psm", psmUI("psm")),
         if (tab_ok("tab_study_design")) tabItem(tabName = "tab_study_design", studyDesignUI("study_design")),
         if (tab_ok("tab_power")) tabItem(tabName = "tab_power", powerUI("power")),
         if (tab_ok("tab_dose_tox")) tabItem(tabName = "tab_dose_tox", doseToxicityUI("dose_tox")),
@@ -201,6 +203,8 @@ if (!ONCODASH_HEALTH$launch_ok) {
       showNotification("Manuscript text copied to clipboard.", type = "message", duration = 3)
     }, ignoreInit = TRUE)
 
+    psm_store <- reactiveValues(matched_data = NULL, weights_col = NULL, treatment_var = NULL, ready = FALSE)
+
     data_ref <- list(r = NULL)
     data_ref$dataset_raw <- dataImportServer(
       "data_import",
@@ -220,8 +224,8 @@ if (!ONCODASH_HEALTH$launch_ok) {
     logisticServer("logistic", dataset, reactive(input$current_theme))
 
     if (tab_ok("tab_km")) {
-      kmSurvivalServer("km_survival", dataset, reactive(input$current_theme))
-      coxServer("cox", dataset, reactive(input$current_theme))
+      kmSurvivalServer("km_survival", dataset, reactive(input$current_theme), psm_store = psm_store)
+      coxServer("cox", dataset, reactive(input$current_theme), psm_store = psm_store)
       phTestServer("ph_test", dataset, reactive(input$current_theme))
       competingRisksServer("competing_risks", dataset, reactive(input$current_theme))
       landmarkServer("landmark", dataset, reactive(input$current_theme))
@@ -229,6 +233,7 @@ if (!ONCODASH_HEALTH$launch_ok) {
       subgroupServer("subgroup", dataset, reactive(input$current_theme))
     }
     if (tab_ok("tab_nomogram")) nomogramServer("nomogram", dataset, reactive(input$current_theme))
+    if (tab_ok("tab_psm")) psmServer("psm", dataset, psm_store, reactive(input$current_theme))
     if (tab_ok("tab_study_design")) studyDesignServer("study_design", dataset, reactive(input$current_theme))
     if (tab_ok("tab_power")) powerServer("power", dataset, reactive(input$current_theme))
     if (tab_ok("tab_dose_tox")) doseToxicityServer("dose_tox", dataset, reactive(input$current_theme))

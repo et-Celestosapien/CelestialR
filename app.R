@@ -217,6 +217,15 @@ if (!ONCODASH_HEALTH$launch_ok) {
     dataset_raw <- data_ref$dataset_raw
     dataset <- data_ref$r
 
+    # A matched cohort from a previous dataset must never leak into analyses
+    # run on a newly-uploaded dataset (see resolve_analysis_dataset()).
+    observeEvent(dataset(), {
+      psm_store$ready <- FALSE
+      psm_store$matched_data <- NULL
+      psm_store$weights_col <- NULL
+      psm_store$treatment_var <- NULL
+    }, ignoreNULL = FALSE)
+
     descriptiveServer("descriptive", dataset, reactive(input$current_theme))
     crosstabsServer("crosstabs", dataset, reactive(input$current_theme))
     compareMeansServer("compare_means", dataset, reactive(input$current_theme))

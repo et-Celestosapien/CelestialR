@@ -183,13 +183,13 @@ coxServer <- function(id, dataset, current_theme, psm_store = NULL) {
 
     # --- Outputs ---
     output$uni_table <- render_gt({
-      req(input$uni_vars, cox_df())
-      df <- cox_df()
+      req(input$uni_vars, uni_fits())
+      fits <- uni_fits()
+      valid <- names(fits)[!vapply(fits, is.null, logical(1))]
+      validate(need(length(valid) > 0, "No univariate models could be fitted."))
       tryCatch({
-        tbl_uvregression(
-          data = df %>% select(time, event, all_of(input$uni_vars)),
-          method = coxph, y = Surv(time, event),
-          exponentiate = TRUE
+        gtsummary::tbl_stack(
+          lapply(fits[valid], function(f) gtsummary::tbl_regression(f, exponentiate = TRUE))
         ) %>% as_gt()
       }, error = function(e) {
         validate(need(FALSE, paste("Univariate table failed:", e$message)))

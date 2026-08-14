@@ -56,7 +56,7 @@ cox_fit_manuscript <- function(fit, intro = NULL) {
 km_manuscript <- function(fit, data, formula, stratified = FALSE,
                          strata_label = NULL, time_interval = 12,
                          pval_method = "log-rank", time_unit = "months",
-                         pairwise = NULL) {
+                         pairwise = NULL, weighted = FALSE) {
   if (is.null(fit) || is.null(data)) return("")
   parts <- character(0)
   n <- nrow(data)
@@ -80,28 +80,46 @@ km_manuscript <- function(fit, data, formula, stratified = FALSE,
   }
 
   if (isTRUE(stratified)) {
-    test_label <- switch(
-      pval_method,
-      "log-rank" = "log-rank",
-      "Gehan-Breslow" = "Gehan–Breslow",
-      "Tarone-Ware" = "Tarone–Ware",
-      pval_method
-    )
-    sd <- tryCatch(survdiff(formula, data = data), error = function(e) NULL)
-    if (!is.null(sd)) {
-      chisq <- unname(sd$chisq)
-      df_val <- length(sd$n) - 1L
-      p_raw <- 1 - pchisq(chisq, df_val)
-      assoc <- if (p_raw < 0.05) {
-        "differed significantly"
-      } else {
-        "did not differ significantly"
+    grp <- if (!is.null(strata_label) && strata_label != "None") strata_label else "strata"
+    if (isTRUE(weighted)) {
+      # survival::survdiff() has no weights argument, so it cannot test a
+      # weighted (PSM matched/weighted) comparison — use the weighted Cox
+      # model's global Wald test instead, matching the on-plot annotation.
+      fit_w <- tryCatch(coxph(formula, data = data, weights = data$weights, robust = TRUE), error = function(e) NULL)
+      s <- if (!is.null(fit_w)) tryCatch(summary(fit_w), error = function(e) NULL) else NULL
+      if (!is.null(s) && !is.null(s$waldtest)) {
+        p_raw <- unname(s$waldtest["pvalue"])
+        chisq <- unname(s$waldtest["test"])
+        df_val <- unname(s$waldtest["df"])
+        assoc <- if (!is.na(p_raw) && p_raw < 0.05) "differed significantly" else "did not differ significantly"
+        parts <- c(parts, sprintf(
+          "Survival curves %s across %s (weighted Cox model, χ²(%s) = %s, %s).",
+          assoc, grp, fmt_num(df_val, 0), fmt_num(chisq, 2), apa_p(p_raw)
+        ))
       }
-      grp <- if (!is.null(strata_label) && strata_label != "None") strata_label else "strata"
-      parts <- c(parts, sprintf(
-        "Survival curves %s across %s (χ²(%s) = %s, %s; %s test).",
-        assoc, grp, fmt_num(df_val, 0), fmt_num(chisq, 2), apa_p(p_raw), test_label
-      ))
+    } else {
+      test_label <- switch(
+        pval_method,
+        "log-rank" = "log-rank",
+        "Gehan-Breslow" = "Gehan–Breslow",
+        "Tarone-Ware" = "Tarone–Ware",
+        pval_method
+      )
+      sd <- tryCatch(survdiff(formula, data = data), error = function(e) NULL)
+      if (!is.null(sd)) {
+        chisq <- unname(sd$chisq)
+        df_val <- length(sd$n) - 1L
+        p_raw <- 1 - pchisq(chisq, df_val)
+        assoc <- if (p_raw < 0.05) {
+          "differed significantly"
+        } else {
+          "did not differ significantly"
+        }
+        parts <- c(parts, sprintf(
+          "Survival curves %s across %s (χ²(%s) = %s, %s; %s test).",
+          assoc, grp, fmt_num(df_val, 0), fmt_num(chisq, 2), apa_p(p_raw), test_label
+        ))
+      }
     }
   }
 

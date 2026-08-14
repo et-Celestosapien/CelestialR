@@ -25,7 +25,11 @@ psmUI <- function(id) {
         hr(),
         h5("Optional Outcome Linkage"),
         tags$small(class = "text-muted", "Link a survival outcome to get a weighted KM curve and weighted Cox model on the matched cohort."),
-        survivalVarsUI(ns),
+        checkboxInput(ns("enable_outcome_linkage"), "Link a survival outcome", value = FALSE),
+        conditionalPanel(
+          condition = sprintf("input['%s']", ns("enable_outcome_linkage")),
+          survivalVarsUI(ns)
+        ),
         analysis_controls(ns)
       ),
       column(9,
@@ -63,7 +67,7 @@ psmUI <- function(id) {
           )
         ),
         conditionalPanel(
-          condition = sprintf("input['%s'] != ''", ns("time_var")),
+          condition = sprintf("input['%s']", ns("enable_outcome_linkage")),
           box(
             title = "Weighted Kaplan-Meier (Matched Cohort)", status = "success", width = 12,
             plot_controls(ns, "psm_km", "Weighted KM Plot"),
@@ -128,10 +132,13 @@ psmServer <- function(id, dataset, psm_store, current_theme) {
       df$.psm_treat <- ifelse(df[[input$treatment_var]] == input$treatment_event, 1, 0)
       df <- apply_releveling(df, input$covariates, input)
 
-      # Carry the linked outcome columns (if any) through matching so the
-      # matched cohort can also feed the weighted KM/Cox step below.
+      # Carry the linked outcome columns through matching so the matched
+      # cohort can also feed the weighted KM/Cox step below — only when the
+      # user has explicitly opted in, since the survival pickers otherwise
+      # default to the dataset's first two columns.
       outcome_cols <- character(0)
-      if (nzchar(input$time_var %||% "") && nzchar(input$event_var %||% "")) {
+      if (isTRUE(input$enable_outcome_linkage) &&
+          nzchar(input$time_var %||% "") && nzchar(input$event_var %||% "")) {
         outcome_cols <- c(input$time_var, input$event_var)
       }
       cols <- unique(c(".psm_treat", input$covariates, outcome_cols))
@@ -258,7 +265,7 @@ psmServer <- function(id, dataset, psm_store, current_theme) {
 
     # --- Optional weighted outcome analysis on the matched cohort ---
     weighted_data <- reactive({
-      req(matched_data(), input$time_var, input$event_var, input$event_target)
+      req(isTRUE(input$enable_outcome_linkage), matched_data(), input$time_var, input$event_var, input$event_target)
       df <- matched_data()
       df$time <- as.numeric(df[[input$time_var]])
       df$event <- ifelse(df[[input$event_var]] == input$event_target, 1, 0)
@@ -270,14 +277,6 @@ psmServer <- function(id, dataset, psm_store, current_theme) {
       survfit(Surv(time, event) ~ .psm_treat, data = weighted_data(), weights = weighted_data()$weights)
     })
 
-    output$weighted_km_plot <- renderPlot({
-      req(weighted_km_fit(), weighted_data())
-      p <- ggsurvplot(weighted_km_fit(), data = weighted_data(), pval = TRUE,
-                       palette = onco_palette, ggtheme = theme_oncodash(current_theme()),
-                       title = "Weighted Kaplan-Meier (Matched Cohort)")
-      print(p)
-    })
-
     weighted_cox_fit <- reactive({
       req(weighted_data())
       tryCatch(
@@ -287,6 +286,30 @@ psmServer <- function(id, dataset, psm_store, current_theme) {
           NULL
         }
       )
+    })
+
+    # survival::survdiff() (and therefore survminer's pval = TRUE) has no
+    # weights argument, so an on-plot log-rank p-value for a weighted KM fit
+    # would silently be the *unweighted* test. Derive the p-value from the
+    # already-weighted Cox model instead (robust Wald test on the treatment
+    # term) and label it accordingly.
+    weighted_km_pval_label <- reactive({
+      fit <- tryCatch(weighted_cox_fit(), error = function(e) NULL)
+      if (is.null(fit)) return(NULL)
+      s <- tryCatch(summary(fit), error = function(e) NULL)
+      if (is.null(s) || is.null(s$coefficients) || nrow(s$coefficients) == 0) return(NULL)
+      p <- s$coefficients[1, ncol(s$coefficients)]
+      if (is.na(p)) return(NULL)
+      paste0("Weighted Cox p = ", format_pval(p))
+    })
+
+    output$weighted_km_plot <- renderPlot({
+      req(weighted_km_fit(), weighted_data())
+      pval_label <- weighted_km_pval_label()
+      p <- ggsurvplot(weighted_km_fit(), data = weighted_data(), pval = pval_label %||% FALSE,
+                       palette = onco_palette, ggtheme = theme_oncodash(current_theme()),
+                       title = "Weighted Kaplan-Meier (Matched Cohort)")
+      print(p)
     })
 
     output$weighted_cox_table <- render_gt({
@@ -329,7 +352,8 @@ psmServer <- function(id, dataset, psm_store, current_theme) {
       filename = function() "psm_weighted_km.png",
       content = function(file) {
         req(weighted_km_fit(), weighted_data())
-        p <- ggsurvplot(weighted_km_fit(), data = weighted_data(), pval = TRUE,
+        pval_label <- weighted_km_pval_label()
+        p <- ggsurvplot(weighted_km_fit(), data = weighted_data(), pval = pval_label %||% FALSE,
                          palette = onco_palette, ggtheme = theme_oncodash(current_theme()))
         png(file, width = 1000, height = 700, res = 130)
         print(p)
@@ -355,7 +379,7 @@ psmServer <- function(id, dataset, psm_store, current_theme) {
         ratio = input$ratio,
         treatment_var = input$treatment_var,
         covariates = input$covariates,
-        outcome_fit = if (!is.null(input$time_var) && nzchar(input$time_var %||% "")) weighted_cox_fit() else NULL,
+        outcome_fit = if (isTRUE(input$enable_outcome_linkage)) weighted_cox_fit() else NULL,
         outcome_label = input$time_var
       )
     }) %>% bindEvent(input$run_analysis, ignoreNULL = FALSE)

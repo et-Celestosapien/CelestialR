@@ -52,6 +52,23 @@ km_compute_pval <- function(fit, method = "log-rank") {
 
 `%||%` <- function(x, y) if (is.null(x)) y else x
 
+# survival::survdiff() (used by surv_pvalue()/pairwise_survdiff()) has no
+# weights argument, so it cannot legitimately test a weighted (PSM matched)
+# KM comparison. Use the weighted Cox model's global Wald test instead —
+# the same model that already correctly incorporates the weights.
+km_compute_weighted_pval <- function(data, formula) {
+  fit <- tryCatch(
+    coxph(formula, data = data, weights = data$weights, robust = TRUE),
+    error = function(e) NULL
+  )
+  if (is.null(fit)) return(FALSE)
+  s <- tryCatch(summary(fit), error = function(e) NULL)
+  if (is.null(s) || is.null(s$waldtest)) return(FALSE)
+  p <- unname(s$waldtest["pvalue"])
+  if (is.na(p)) return(FALSE)
+  paste0("Weighted Cox p = ", format_pval(p))
+}
+
 kmSurvivalUI <- function(id) {
   ns <- NS(id)
   tagList(
@@ -161,7 +178,7 @@ kmSurvivalUI <- function(id) {
               condition = sprintf("!input['%s']", ns("risk_height_auto")),
               sliderInput(ns("risk_height"), "Table Height (manual)", min = 0.1, max = 0.6, value = 0.3, step = 0.05)
             ),
-            numericInput(ns("table_font_size"), "Table Font Size", value = 4.5, min = 2, max = 10, step = 0.5),
+            numericInput(ns("table_font_size"), "Table Font Size", value = 5, min = 2, max = 10, step = 0.5),
             selectInput(ns("table_type"), "Table Data:",
                         choices = c("Number at risk" = "absolute",
                                     "Percentage" = "percentage",
@@ -370,7 +387,9 @@ kmSurvivalServer <- function(id, dataset, current_theme, psm_store = NULL) {
 
       pval_label <- NULL
       if (isTRUE(input$show_pval) && can_compare) {
-        if (identical(input$pval_test, "log-rank")) {
+        if (!is.null(km_data()$weights_col)) {
+          pval_label <- km_compute_weighted_pval(km_data()$data, km_data()$formula)
+        } else if (identical(input$pval_test, "log-rank")) {
           pval_label <- km_compute_pval(fit, "log-rank")
         } else {
           pval_label <- km_compute_pval(fit, input$pval_test)
@@ -400,12 +419,12 @@ kmSurvivalServer <- function(id, dataset, current_theme, psm_store = NULL) {
         ggtheme <- ggtheme + theme(legend.position = if (is.numeric(legend_arg)) "none" else legend_arg)
       }
 
-      risk_table_type <- input$table_type
-      survminer_table_type <- if (risk_table_type %in% c("nrisk_pct", "nrisk_ci", "pct_ci")) {
-        "absolute"
-      } else {
-        risk_table_type
-      }
+      # Always build survminer's table as "absolute" (n at risk) and let
+      # km_patch_risk_table_labels overwrite the cell labels afterward for
+      # every other Table Data option — survminer's own risk.table.type
+      # argument is ignored when risk.table is a plain logical, so it can't
+      # be trusted to select the type itself (see km_patch_risk_table_labels).
+      survminer_table_type <- "absolute"
 
       table_theme <- km_table_theme(current_theme())
 
@@ -473,23 +492,18 @@ kmSurvivalServer <- function(id, dataset, current_theme, psm_store = NULL) {
 
       # The plot and table are two independently-laid-out ggplot objects —
       # survminer does not reconcile their outer plot.margin against one
-      # another, so BOTH must use the identical left margin or their panels
-      # (and therefore the x = 0 gridlines) drift out of vertical alignment.
-      # Size it once, from whichever row labels the table will actually show,
-      # and reuse it for the main plot too.
-      row_labels <- if (isTRUE(km_data()$stratified)) levels(data$strata) else "All"
-      shared_left_margin <- if (isTRUE(input$show_risk)) {
-        km_table_left_margin(row_labels, font_size = input$table_font_size)
-      } else {
-        15
-      }
-
-      p$plot <- p$plot + theme(plot.margin = margin(15, 35, 15, shared_left_margin))
+      # another, so their panels (and therefore the x = 0 gridlines) drift
+      # out of vertical alignment unless we measure and match their actual
+      # rendered left gutters (see km_align_plot_table_margins).
       if (input$show_risk && !is.null(p$table)) {
         p$table <- km_patch_risk_table_labels(p$table, fit, input$table_type, time_breaks)
-        p$table <- p$table + table_theme + x_scale +
-          coord_cartesian(clip = "off") +
-          theme(plot.margin = margin(8, 35, 8, shared_left_margin))
+        p$table <- p$table + table_theme + x_scale + coord_cartesian(clip = "off")
+
+        aligned <- km_align_plot_table_margins(p$plot, p$table)
+        p$plot <- aligned$plot
+        p$table <- aligned$table
+      } else {
+        p$plot <- p$plot + theme(plot.margin = margin(15, 35, 15, 15))
       }
 
       if (input$show_median_labels && pkg_available("ggrepel")) {
@@ -524,6 +538,9 @@ kmSurvivalServer <- function(id, dataset, current_theme, psm_store = NULL) {
 
     output$pairwise_table <- render_gt({
       req(km_data()$stratified)
+      if (!is.null(km_data()$weights_col)) {
+        validate(need(FALSE, "Pairwise log-rank comparisons are not available for the weighted/matched cohort (survdiff does not support weights)."))
+      }
       pw <- pairwise_survdiff(km_data()$formula, data = km_data()$data)
       as.data.frame(pw$p.value) %>% gt()
     })
@@ -558,6 +575,7 @@ kmSurvivalServer <- function(id, dataset, current_theme, psm_store = NULL) {
     output$dl_tbl_pairwise <- downloadHandler(
       filename = function() "pairwise_logrank.csv",
       content = function(file) {
+        req(is.null(km_data()$weights_col))
         pw <- pairwise_survdiff(km_data()$formula, data = km_data()$data)
         write.csv(as.data.frame(pw$p.value), file)
       }
@@ -566,7 +584,7 @@ kmSurvivalServer <- function(id, dataset, current_theme, psm_store = NULL) {
     km_manuscript_text <- reactive({
       req(km_fit(), km_data())
       kd <- km_data()
-      pw <- if (isTRUE(kd$stratified)) {
+      pw <- if (isTRUE(kd$stratified) && is.null(kd$weights_col)) {
         km_pairwise_table(kd$formula, kd$data)
       } else {
         NULL
@@ -579,7 +597,8 @@ kmSurvivalServer <- function(id, dataset, current_theme, psm_store = NULL) {
         strata_label = input$strata_var,
         time_interval = input$time_interval,
         pval_method = input$pval_test %||% "log-rank",
-        pairwise = pw
+        pairwise = pw,
+        weighted = !is.null(kd$weights_col)
       )
     }) %>% bindEvent(input$run_analysis, ignoreNULL = FALSE)
 

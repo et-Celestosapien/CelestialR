@@ -105,12 +105,13 @@ ae_summary_manuscript <- function(ae_tbl, high_grade_n, total_n, grade_var, arm_
   if (is.null(ae_tbl) || nrow(ae_tbl) == 0) return("")
   parts <- character(0)
   parts <- c(parts, sprintf(
-    "Adverse events were graded per %s. %d of %d patients (%s%%) experienced a grade ≥ 3 event.",
+    "Adverse events were graded per %s. %d of %d AE events (%s%%) were grade ≥ 3.",
     grade_var, high_grade_n, total_n, fmt_num(100 * high_grade_n / total_n, 1)
   ))
   if (!is.null(arm_test) && !is.na(arm_test$p.value)) {
     parts <- c(parts, sprintf(
-      "The rate of grade ≥ 3 events did not differ significantly between arms by chi-square test (%s).",
+      "The rate of grade ≥ 3 events %s between arms by chi-square test (%s).",
+      if (arm_test$p.value < 0.05) "differed significantly" else "did not differ significantly",
       apa_p(arm_test$p.value)
     ))
   }

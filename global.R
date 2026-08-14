@@ -445,48 +445,85 @@ km_table_theme <- function(theme = "light", border_width = 1.2) {
     )
 }
 
-#' Left margin (points) for the risk table, sized to the longest stratum label
-#' so row names ("Stage IV", etc.) never collide with the risk-count column.
-km_table_left_margin <- function(labels, font_size = 4.5, base_margin = 15) {
-  labels <- labels[!is.na(labels) & nzchar(labels)]
-  if (length(labels) == 0) return(base_margin)
-  max_chars <- max(nchar(as.character(labels)))
-  base_margin + max_chars * font_size * 2.6
+#' Align the left margins of the KM plot and its risk table so their panels
+#' line up vertically. The main plot renders a y-axis title *and* numeric
+#' tick text; the risk table only renders row (strata) labels and blanks its
+#' axis title. Because of that asymmetry, giving both an identical
+#' plot.margin (or sizing it off the row-label text alone, as a prior
+#' version of this function did) does not make their panels start at the
+#' same x position — whichever side has less axis furniture ends up
+#' shifted left. This measures each one's actual rendered left-of-panel
+#' width (title + text + ticks) via its gtable and pads the narrower side
+#' so both panels start flush.
+km_align_plot_table_margins <- function(plot, table,
+                                         plot_margin = c(15, 35, 15, 15),
+                                         table_margin = c(8, 35, 8, 15)) {
+  gutter_width <- function(gg, m) {
+    grob <- ggplotGrob(gg + theme(plot.margin = margin(m[1], m[2], m[3], m[4])))
+    panel_row <- which(grob$layout$name == "panel")[1]
+    if (is.na(panel_row)) return(m[4])
+    panel_l <- grob$layout$l[panel_row]
+    if (is.na(panel_l) || panel_l < 2) return(m[4])
+    sum(grid::convertWidth(grob$widths[seq_len(panel_l - 1)], "pt", valueOnly = TRUE))
+  }
+
+  build <- function(gg, m) gg + theme(plot.margin = margin(m[1], m[2], m[3], m[4]))
+
+  if (is.null(table)) {
+    return(list(plot = build(plot, plot_margin), table = NULL))
+  }
+
+  plot_gutter <- gutter_width(plot, plot_margin)
+  table_gutter <- gutter_width(table, table_margin)
+  delta <- plot_gutter - table_gutter
+
+  if (delta > 0) {
+    table_margin[4] <- table_margin[4] + delta
+  } else if (delta < 0) {
+    plot_margin[4] <- plot_margin[4] - delta
+  }
+
+  list(plot = build(plot, plot_margin), table = build(table, table_margin))
 }
 
-#' Patch survminer risk-table cell labels (CI / percentage overlays)
+#' Patch survminer risk-table cell labels to the selected Table Data type.
+#'
+#' survminer's own `risk.table.type` argument is silently ignored whenever
+#' `risk.table` is passed as a plain logical (as this app does, since
+#' showing the table is a separate checkbox from its type): internally
+#' `.parse_risk_table_arg()` derives the type from `risk.table` itself and
+#' resets it to "absolute" for a boolean. So every type but "absolute" is
+#' recomputed here from km_risk_table_data and swapped into the table's
+#' label data directly, sidestepping survminer's argument entirely.
 km_patch_risk_table_labels <- function(table_gg, fit, table_type, time_breaks) {
-  if (is.null(table_gg) || !table_type %in% c("nrisk_pct", "nrisk_ci", "pct_ci")) {
+  if (is.null(table_gg) || identical(table_type, "absolute")) {
     return(table_gg)
   }
 
   labels_df <- km_risk_table_data(fit, time_breaks, table_type)
-  tbl <- table_gg$data
-  if (is.null(tbl) || nrow(tbl) == 0 || !"llabels" %in% names(tbl)) return(table_gg)
 
-  merged <- if ("strata" %in% names(tbl)) {
-    merge(tbl, labels_df[, c("strata", "time", "label")], by = c("strata", "time"), sort = FALSE)
-  } else {
-    merge(tbl, labels_df[, c("time", "label")], by = "time", sort = FALSE)
+  # survminer's table stores strata in "var=level" form (e.g. "strata=1"),
+  # while km_risk_table_data already strips that down to the bare level
+  # ("1") — normalize both sides to the same bare-level + time key before
+  # looking up labels, or the join silently matches nothing and every cell
+  # ends up NA.
+  strip_strata <- function(x) sub("^.*=", "", as.character(x))
+  join_key <- function(df) {
+    strata <- if ("strata" %in% names(df)) strip_strata(df$strata) else "All"
+    paste(strata, df$time)
   }
 
-  ord <- if ("strata" %in% names(tbl)) {
-    match(paste(tbl$strata, tbl$time), paste(merged$strata, merged$time))
-  } else {
-    match(tbl$time, merged$time)
-  }
-  tbl$llabels <- merged$label[ord]
-  table_gg$data <- tbl
+  label_lookup <- stats::setNames(labels_df$label, join_key(labels_df))
 
-  if (length(table_gg$layers) >= 1L && !is.null(table_gg$layers[[1L]]$data)) {
-    layer_data <- table_gg$layers[[1L]]$data
-    layer_ord <- if ("strata" %in% names(layer_data)) {
-      match(paste(layer_data$strata, layer_data$time), paste(tbl$strata, tbl$time))
-    } else {
-      match(layer_data$time, tbl$time)
-    }
-    layer_data$llabels <- tbl$llabels[layer_ord]
-    table_gg$layers[[1L]]$data <- layer_data
+  patch <- function(df) {
+    if (is.null(df) || !"llabels" %in% names(df)) return(df)
+    df$llabels <- unname(label_lookup[join_key(df)])
+    df
+  }
+
+  table_gg$data <- patch(table_gg$data)
+  if (length(table_gg$layers) >= 1L) {
+    table_gg$layers[[1L]]$data <- patch(table_gg$layers[[1L]]$data)
   }
 
   table_gg

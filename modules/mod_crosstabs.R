@@ -221,7 +221,7 @@ crosstabsServer <- function(id, dataset, current_theme) {
                "SPSS Crosstabs equivalent: all row × column pairs with association tests in one table."),
         table_controls(ns, "ct_batch"),
         div(id = ns("cont_ct_batch"),
-          withSpinner(gt_output(ns("batch_summary_table")), type = 6, color = ONCODASH_COLORS$primary)
+          withSpinner(gt_output(ns("batch_summary_table")), type = 6, color = CELESTIAL_COLORS$primary)
         ),
         hr(),
         manuscript_panel(ns, "ct_batch_ms", "Results text for your manuscript")
@@ -366,7 +366,7 @@ crosstabsServer <- function(id, dataset, current_theme) {
               )
             )
             if (!is.null(chi_row) && nrow(chi_row) > 0) {
-              p_raw <- suppressWarnings(as.numeric(chi_row$P[1]))
+              p_raw <- test_p_raw(chi_row[1, , drop = FALSE])
               if (!is.na(p_raw)) {
                 sig <- p_raw < 0.05
                 sig_text <- if (sig) {
@@ -395,7 +395,7 @@ crosstabsServer <- function(id, dataset, current_theme) {
               geom_col(position = pos, alpha = 0.85) +
               scale_fill_manual(values = onco_palette) +
               labs(title = paste(rv, "by", cv), x = rv, y = "Count", fill = cv) +
-              theme_oncodash(current_theme()) +
+              theme_celestial(current_theme()) +
               theme(axis.text.x = element_text(angle = 45, hjust = 1))
             if (pos == "dodge") {
               p <- p + geom_text(aes(label = Freq),
@@ -412,9 +412,9 @@ crosstabsServer <- function(id, dataset, current_theme) {
             ggplot(ct_long, aes(x = Column, y = Row, fill = Freq)) +
               geom_tile(color = "white") +
               geom_text(aes(label = Freq), color = "white", fontface = "bold") +
-              scale_fill_gradient(low = "#c7d2fe", high = ONCODASH_COLORS$primary) +
+              scale_fill_gradient(low = "#c7d2fe", high = CELESTIAL_COLORS$primary) +
               labs(title = paste(rv, "×", cv), x = cv, y = rv) +
-              theme_oncodash(current_theme(), show_grid = FALSE)
+              theme_celestial(current_theme(), show_grid = FALSE)
           }, bg = "transparent")
 
           output[[paste0("mosaic_", id)]] <- renderPlot({
@@ -437,7 +437,7 @@ crosstabsServer <- function(id, dataset, current_theme) {
                 geom_col(position = "dodge") +
                 scale_fill_manual(values = onco_palette) +
                 labs(title = paste(rv, "by", cv)) +
-                theme_oncodash(current_theme())
+                theme_celestial(current_theme())
               ggsave(file, p, width = 10, height = 6, bg = "transparent")
             }
           )
@@ -447,8 +447,8 @@ crosstabsServer <- function(id, dataset, current_theme) {
             content = function(file) {
               ct_long <- crosstab_chart_data(ct, rv, cv)
               p <- ggplot(ct_long, aes(x = Column, y = Row, fill = Freq)) +
-                geom_tile() + scale_fill_gradient(low = "#c7d2fe", high = ONCODASH_COLORS$primary) +
-                labs(title = paste(rv, "×", cv)) + theme_oncodash(current_theme())
+                geom_tile() + scale_fill_gradient(low = "#c7d2fe", high = CELESTIAL_COLORS$primary) +
+                labs(title = paste(rv, "×", cv)) + theme_celestial(current_theme())
               ggsave(file, p, width = 8, height = 6, bg = "transparent")
             }
           )
@@ -477,7 +477,7 @@ ct_result_boxes <- function(ns, id, row_var, col_var, res, input) {
       title = "Frequency table", status = "primary", width = 12,
       table_controls(ns, paste0("ct_", id)),
       div(id = ns(paste0("cont_ct_", id)),
-        withSpinner(gt_output(ns(paste0("tbl_ct_", id))), type = 6, color = ONCODASH_COLORS$primary)
+        withSpinner(gt_output(ns(paste0("tbl_ct_", id))), type = 6, color = CELESTIAL_COLORS$primary)
       ),
       if (isTRUE(input$show_col_pct)) {
         tagList(hr(), gt_output(ns(paste0("tbl_colpct_", id))))
@@ -494,7 +494,7 @@ ct_result_boxes <- function(ns, id, row_var, col_var, res, input) {
     ),
     box(
       title = "Statistical tests", status = "success", width = 12,
-      withSpinner(gt_output(ns(paste0("tbl_tests_", id))), type = 6, color = ONCODASH_COLORS$primary),
+      withSpinner(gt_output(ns(paste0("tbl_tests_", id))), type = 6, color = CELESTIAL_COLORS$primary),
       uiOutput(ns(paste0("interpret_", id))),
       hr(),
       manuscript_panel(ns, paste0("ct_ms_", id), "Results text for your manuscript")

@@ -1,10 +1,10 @@
-# OncoDash R — Shiny oncology analysis suite
+# Celestial R — Shiny oncology analysis suite
 #
 # Build:
-#   docker build -t oncodash-r .
+#   docker build -t celestial-r .
 #
 # Run:
-#   docker run --rm -p 3838:3838 oncodash-r
+#   docker run --rm -p 3838:3838 celestial-r
 #
 # Open http://localhost:3838
 
@@ -77,10 +77,9 @@ COPY app.R global.R ./
 COPY modules/ modules/
 COPY R/ R/
 COPY www/ www/
-COPY assets/ assets/
 COPY scripts/launch-app.R scripts/launch-app.R
 
-ENV ONCODASH_ALLOW_INSTALL=false
+ENV CELESTIAL_ALLOW_INSTALL=false
 ENV RENV_PATHS_CACHE=/app/renv/cache
 
 EXPOSE 3838

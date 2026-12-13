@@ -77,6 +77,7 @@ studyDesignServer <- function(id, dataset, current_theme) {
 
     balance_tbl <- reactive({
       req(balance_data())
+      require_packages_ui("gtsummary")
       tryCatch({
         gtsummary::tbl_summary(balance_data(), by = dplyr::all_of(input$arm_var)) %>%
           gtsummary::add_p()

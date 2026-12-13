@@ -44,7 +44,7 @@ psm_manuscript <- function(match_summary, bal_before, bal_after, method, ratio,
       row <- td[1, ]
       label <- outcome_label %||% "the outcome"
       parts <- c(parts, sprintf(
-        "In the matched cohort, the treatment effect on %s was HR = %s (95%% CI [%s, %s], %s).",
+        "In the matched cohort, the treatment effect on %s was HR = %s (95%% CI [%s, %s], %s; standard errors clustered on matched set).",
         label, fmt_num(row$estimate, 2), fmt_num(row$conf.low, 2), fmt_num(row$conf.high, 2), apa_p(row$p.value)
       ))
     }

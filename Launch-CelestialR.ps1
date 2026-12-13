@@ -1,7 +1,7 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-  Install OncoDash R dependencies and launch the Shiny application.
+  Install Celestial R dependencies and launch the Shiny application.
 
 .DESCRIPTION
   Locates R on Windows, checks the project library, installs only when needed,
@@ -31,13 +31,13 @@
   Do not open a browser window when the app starts.
 
 .EXAMPLE
-  .\Launch-OncoDash.ps1
+  .\Launch-CelestialR.ps1
 
 .EXAMPLE
-  .\Launch-OncoDash.ps1 -InstallOnly
+  .\Launch-CelestialR.ps1 -InstallOnly
 
 .EXAMPLE
-  .\Launch-OncoDash.ps1 -Update -InstallOnly
+  .\Launch-CelestialR.ps1 -Update -InstallOnly
 #>
 [CmdletBinding()]
 param(
@@ -105,7 +105,7 @@ function Get-RVersion([string]$RscriptPath) {
     return [version]$versionText.Trim()
 }
 
-Write-Step "OncoDash R launcher"
+Write-Step "Celestial R launcher"
 Write-Ok "Project: $AppRoot"
 
 $Rscript = Find-Rscript
@@ -178,9 +178,9 @@ if (-not (Test-Path -LiteralPath $launchScript)) {
     throw "Missing launch script: $launchScript"
 }
 
-Write-Step "Starting OncoDash R at http://${BindAddress}:${Port}/"
+Write-Step "Starting Celestial R at http://${BindAddress}:${Port}/"
 $browserFlag = if ($NoBrowser) { "FALSE" } else { "TRUE" }
-$env:ONCODASH_ALLOW_INSTALL = "false"
+$env:CELESTIAL_ALLOW_INSTALL = "false"
 
 & $Rscript --vanilla $launchScript $AppRoot $BindAddress $Port $browserFlag
 if ($LASTEXITCODE -ne 0) {

@@ -140,6 +140,7 @@ logisticServer <- function(id, dataset, current_theme) {
     # --- Univariate ---
     output$uni_table <- render_gt({
       req(input$uni_vars)
+      require_packages_ui(c("gtsummary", "broom.helpers"))
       df <- lr_data()
       df_sub <- df %>% select(outcome, all_of(input$uni_vars)) %>% na.omit()
 
@@ -171,6 +172,7 @@ logisticServer <- function(id, dataset, current_theme) {
 
     output$multi_table <- render_gt({
       req(multi_fit())
+      require_packages_ui(c("gtsummary", "broom.helpers"))
       tryCatch({
         tbl_regression(multi_fit(), exponentiate = TRUE) %>%
           bold_p() %>%
@@ -265,6 +267,7 @@ logisticServer <- function(id, dataset, current_theme) {
 
     output$forest_plot <- renderPlot({
       req(multi_fit())
+      require_packages_ui(c("gtsummary", "broom.helpers", "patchwork"))
       tryCatch({
         custom_forest_plot(multi_fit(), title_text = "Odds Ratios", exponentiate = TRUE)
       }, error = function(e) {
@@ -275,7 +278,8 @@ logisticServer <- function(id, dataset, current_theme) {
 
     # --- ROC Curve ---
     output$roc_plot <- renderPlot({
-      req(multi_fit(), pkg_available("pROC"))
+      req(multi_fit())
+      require_packages_ui("pROC")
       fit <- multi_fit()
       pred <- fitted(fit)
       obs <- fit$model$outcome
@@ -307,12 +311,13 @@ logisticServer <- function(id, dataset, current_theme) {
         labs(title = "ROC Curve",
              x = "1 - Specificity (False Positive Rate)",
              y = "Sensitivity (True Positive Rate)") +
-        theme_oncodash() +
+        theme_celestial(current_theme()) +
         coord_equal()
     })
 
     output$roc_interpretation <- renderUI({
-      req(multi_fit(), pkg_available("pROC"))
+      req(multi_fit())
+      require_packages_ui("pROC")
       fit <- multi_fit()
       pred <- fitted(fit)
       obs <- fit$model$outcome
@@ -385,6 +390,7 @@ logisticServer <- function(id, dataset, current_theme) {
     # --- VIF ---
     output$vif_table <- render_gt({
       req(multi_fit(), input$show_vif, length(input$multi_vars) >= 2)
+      require_packages_ui("car")
 
       tryCatch({
         vif_res <- car::vif(multi_fit())

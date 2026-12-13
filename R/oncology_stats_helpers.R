@@ -13,17 +13,17 @@
 #' evaluations in the same R process.
 build_nomogram <- function(df, form, model_type = "Cox", time_point = NULL) {
   old_datadist <- getOption("datadist")
-  had_dd <- exists("oncodash_nomogram_dd", envir = .GlobalEnv)
-  old_dd_val <- if (had_dd) get("oncodash_nomogram_dd", envir = .GlobalEnv) else NULL
+  had_dd <- exists("celestial_nomogram_dd", envir = .GlobalEnv)
+  old_dd_val <- if (had_dd) get("celestial_nomogram_dd", envir = .GlobalEnv) else NULL
   on.exit({
-    if (had_dd) assign("oncodash_nomogram_dd", old_dd_val, envir = .GlobalEnv)
-    else if (exists("oncodash_nomogram_dd", envir = .GlobalEnv)) rm("oncodash_nomogram_dd", envir = .GlobalEnv)
+    if (had_dd) assign("celestial_nomogram_dd", old_dd_val, envir = .GlobalEnv)
+    else if (exists("celestial_nomogram_dd", envir = .GlobalEnv)) rm("celestial_nomogram_dd", envir = .GlobalEnv)
     options(datadist = old_datadist)
   }, add = TRUE)
 
   dd <- rms::datadist(df)
-  assign("oncodash_nomogram_dd", dd, envir = .GlobalEnv)
-  options(datadist = "oncodash_nomogram_dd")
+  assign("celestial_nomogram_dd", dd, envir = .GlobalEnv)
+  options(datadist = "celestial_nomogram_dd")
 
   if (identical(model_type, "Cox")) {
     fit <- rms::cph(form, data = df, x = TRUE, y = TRUE, surv = TRUE)

@@ -76,7 +76,8 @@ doseToxicityServer <- function(id, dataset, current_theme) {
       req(dataset(), input$dose_var, input$tox_var, input$tox_event)
       df <- as.data.frame(dataset())
       df$dose <- as.numeric(df[[input$dose_var]])
-      df$tox_binary <- ifelse(df[[input$tox_var]] %in% input$tox_event, 1, 0)
+      tox_raw <- df[[input$tox_var]]
+      df$tox_binary <- ifelse(is.na(tox_raw), NA_real_, ifelse(tox_raw %in% input$tox_event, 1, 0))
       df[complete.cases(df[, c("dose", "tox_binary")]), ]
     }) %>% bindEvent(input$run_analysis)
 
@@ -117,11 +118,12 @@ doseToxicityServer <- function(id, dataset, current_theme) {
       ggplot(df, aes(x = dose, y = factor(tox_binary, labels = c("No Event", "Event")))) +
         geom_jitter(height = 0.1, alpha = 0.6, color = "#7c3aed") +
         labs(x = input$dose_var, y = "Toxicity", title = "Dose vs. Toxicity Event") +
-        theme_oncodash(current_theme())
+        theme_celestial(current_theme())
     })
 
     output$model_table <- render_gt({
       req(dt_fit())
+      require_packages_ui(c("gtsummary", "broom.helpers"))
       tbl_regression(dt_fit(), exponentiate = TRUE) %>% bold_p() %>% as_gt()
     })
 
@@ -138,7 +140,7 @@ doseToxicityServer <- function(id, dataset, current_theme) {
         labs(x = input$dose_var, y = "Predicted Probability of Toxicity",
              title = "Dose-Response (NTCP-style) Curve") +
         ylim(0, 1) +
-        theme_oncodash(current_theme())
+        theme_celestial(current_theme())
       if (!is.na(td50) && td50 >= min(df$dose) && td50 <= max(df$dose)) {
         p <- p + geom_vline(xintercept = td50, linetype = "dashed", color = "#ef4444") +
           annotate("text", x = td50, y = 0.55, label = paste0("TD50 = ", round(td50, 1)),
@@ -158,7 +160,8 @@ doseToxicityServer <- function(id, dataset, current_theme) {
     })
 
     output$roc_plot <- renderPlot({
-      req(dt_fit(), pkg_available("pROC"))
+      req(dt_fit())
+      require_packages_ui("pROC")
       fit <- dt_fit()
       pred <- fitted(fit)
       obs <- fit$model$tox_binary
@@ -177,11 +180,12 @@ doseToxicityServer <- function(id, dataset, current_theme) {
         annotate("text", x = 0.6, y = 0.2,
                  label = paste0("AUC = ", auc_val), size = 4.5, fontface = "bold", hjust = 0) +
         labs(title = "ROC Curve", x = "1 - Specificity", y = "Sensitivity") +
-        theme_oncodash(current_theme()) + coord_equal()
+        theme_celestial(current_theme()) + coord_equal()
     })
 
     output$roc_interpretation <- renderUI({
-      req(dt_fit(), pkg_available("pROC"))
+      req(dt_fit())
+      require_packages_ui("pROC")
       fit <- dt_fit()
       pred <- fitted(fit)
       obs <- fit$model$tox_binary
@@ -218,7 +222,7 @@ doseToxicityServer <- function(id, dataset, current_theme) {
         df <- dt_data()
         p <- ggplot(df, aes(x = dose, y = factor(tox_binary, labels = c("No Event", "Event")))) +
           geom_jitter(height = 0.1, alpha = 0.6, color = "#7c3aed") +
-          labs(x = input$dose_var, y = "Toxicity") + theme_oncodash(current_theme())
+          labs(x = input$dose_var, y = "Toxicity") + theme_celestial(current_theme())
         ggsave(file, p, width = 8, height = 6)
       }
     )
@@ -234,7 +238,7 @@ doseToxicityServer <- function(id, dataset, current_theme) {
         p <- ggplot(grid, aes(x = dose, y = prob)) +
           geom_line(color = "#7c3aed", linewidth = 1.2) +
           labs(x = input$dose_var, y = "Predicted Probability of Toxicity") +
-          ylim(0, 1) + theme_oncodash(current_theme())
+          ylim(0, 1) + theme_celestial(current_theme())
         ggsave(file, p, width = 8, height = 6)
       }
     )

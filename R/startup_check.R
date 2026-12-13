@@ -1,5 +1,5 @@
 # ============================================================================
-# OncoDash R — Startup Health Check
+# Celestial R — Startup Health Check
 # ============================================================================
 
 #' Detect application root directory
@@ -14,8 +14,11 @@ detect_app_root <- function() {
   normalizePath(".", winslash = "/", mustWork = FALSE)
 }
 
-#' Run startup checks: paths, R version, packages, module sourcing
-run_startup_check <- function(app_root = detect_app_root()) {
+#' Run startup checks: paths, R version, core packages, single-pass module sourcing
+run_startup_check <- function(app_root = detect_app_root(),
+                              load_result = NULL,
+                              source_modules = TRUE,
+                              module_env = globalenv()) {
   app_root <- normalizePath(app_root, winslash = "/", mustWork = FALSE)
 
   checks <- list(
@@ -30,20 +33,25 @@ run_startup_check <- function(app_root = detect_app_root()) {
     failed_modules = character(0)
   )
 
-  load_result <- load_oncodash_packages(
-    tiers = c("critical", "clinical"),
-    allow_install = oncodash_allow_install()
-  )
-  tiers <- tier_status(load_result)
+  if (is.null(load_result)) {
+    load_result <- load_celestial_packages(
+      pkgs = CELESTIAL_PACKAGES$core,
+      allow_install = celestial_allow_install()
+    )
+  }
+  core <- core_status(load_result)
+  launch_ok <- core$core_ok && checks$global_exists && checks$r_version_ok
 
   module_dir <- file.path(app_root, "modules")
-  if (checks$modules_dir) {
-    module_files <- list.files(module_dir, pattern = "\\.R$", full.names = TRUE)
+  if (launch_ok && checks$modules_dir && isTRUE(source_modules)) {
+    module_files <- sort(list.files(module_dir, pattern = "\\.R$", full.names = TRUE))
+    source_local <- if (identical(module_env, globalenv())) FALSE else module_env
     for (f in module_files) {
       ok <- tryCatch({
-        source(f, local = new.env(parent = globalenv()))
+        source(f, local = source_local)
         TRUE
       }, error = function(e) {
+        message("Warning: Could not source module '", basename(f), "': ", e$message)
         checks$failed_modules <<- c(checks$failed_modules, basename(f))
         FALSE
       })
@@ -51,27 +59,27 @@ run_startup_check <- function(app_root = detect_app_root()) {
     }
   }
 
-  install_cmds <- install_commands_for(load_result$missing)
+  install_cmds <- install_commands_for(core$core_missing)
 
-  health <- c(checks, tiers, list(
+  health <- c(checks, core, list(
     load_result = load_result,
     install_commands = install_cmds,
-    launch_ok = tiers$critical_ok && checks$global_exists && checks$r_version_ok
+    launch_ok = launch_ok
   ))
-  class(health) <- c("oncodash_health", "list")
+  class(health) <- c("celestial_health", "list")
   health
 }
 
-#' Blocking UI when critical packages missing
+#' Blocking UI when core packages are missing
 blocking_health_ui <- function(health) {
-  missing <- health$critical_missing
+  missing <- health$core_missing
   cmds <- health$install_commands
   shiny::fluidPage(
-    shiny::tags$head(shiny::tags$title("OncoDash R — Startup Error")),
+    shiny::tags$head(shiny::tags$title("Celestial R — Startup Error")),
     shiny::div(
       style = "max-width:700px; margin:60px auto; font-family:Inter,sans-serif;",
-      shiny::h2("OncoDash R cannot start"),
-      shiny::p("Critical packages are missing. Install them and restart the app."),
+      shiny::h2("Celestial R cannot start"),
+      shiny::p("Core packages are missing. Install them and restart the app."),
       if (!health$r_version_ok) {
         shiny::p(style = "color:#ef4444;", "R version 4.1+ required. Current: ", health$r_version)
       },
@@ -82,7 +90,7 @@ blocking_health_ui <- function(health) {
           shiny::tags$pre(paste(cmds, collapse = "\n"))
         )
       },
-      shiny::p(shiny::tags$small("Set ONCODASH_ALLOW_INSTALL=true for development auto-install."))
+      shiny::p(shiny::tags$small("Set CELESTIAL_ALLOW_INSTALL=true to auto-install missing core packages at startup."))
     )
   )
 }

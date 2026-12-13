@@ -58,7 +58,7 @@ powerServer <- function(id, dataset, current_theme) {
     ns <- session$ns
 
     means_calc <- eventReactive(input$calc_means, {
-      req(pkg_available("pwr"))
+      require_packages_ui("pwr")
       d <- abs(input$mean1 - input$mean2) / input$pooled_sd
       tryCatch(
         pwr::pwr.t.test(d = d, sig.level = input$means_alpha, power = input$means_power, type = "two.sample"),
@@ -77,7 +77,7 @@ powerServer <- function(id, dataset, current_theme) {
     })
 
     prop_calc <- eventReactive(input$calc_prop, {
-      req(pkg_available("pwr"))
+      require_packages_ui("pwr")
       h <- pwr::ES.h(input$p1, input$p2)
       tryCatch(
         pwr::pwr.2p.test(h = h, sig.level = input$prop_alpha, power = input$prop_power),

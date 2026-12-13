@@ -16,7 +16,7 @@ if (!exists("pkg_available")) {
 # Some tests exercise shared helpers (safe_formula, apply_releveling,
 # manuscript text generators) that live in global.R / R/*.R. Source the
 # full app bootstrap so those are available, same as at runtime.
-assign("ONCODASH_APP_ROOT", root, envir = .GlobalEnv)
+assign("CELESTIAL_APP_ROOT", root, envir = .GlobalEnv)
 tryCatch(source(file.path(root, "global.R")), error = function(e) {
   message("[WARN] Could not source global.R for tests: ", conditionMessage(e))
 })

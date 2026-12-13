@@ -124,7 +124,8 @@ nomogramServer <- function(id, dataset, current_theme) {
     })
 
     nomo_rms <- reactive({
-      req(nomo_prep(), pkg_available("rms"))
+      req(nomo_prep())
+      require_packages_ui("rms")
       p <- nomo_prep()
       tryCatch(
         build_nomogram(p$df_sub, p$form, model_type = p$model_type),
@@ -137,6 +138,7 @@ nomogramServer <- function(id, dataset, current_theme) {
 
     output$model_table <- render_gt({
       req(nomo_fit())
+      require_packages_ui(c("gtsummary", "broom.helpers"))
       tbl_regression(nomo_fit(), exponentiate = TRUE) %>% bold_p() %>% as_gt()
     })
 

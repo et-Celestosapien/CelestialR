@@ -1,9 +1,92 @@
 /* ============================================================
-   OncoDash R — Unified Design System
-   Based on OncoDash Core Design System
+   Celestial R — Unified Design System (Light & Dark, WCAG AA)
    ============================================================ */
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+/* --- Design Tokens --- */
+:root {
+    --color-bg-primary: #f1f5f9;
+    --color-bg-secondary: #e2e8f0;
+    --color-bg-elevated: #ffffff;
+    --color-bg-subtle: #f8fafc;
+    --color-bg-glass: rgba(255, 255, 255, 0.88);
+    --color-text-primary: #0f172a;
+    --color-text-secondary: #475569;
+    --color-border: #cbd5e1;
+    --color-border-subtle: #e2e8f0;
+
+    /* Accent Indigo System */
+    --color-accent-primary: #6366f1;
+    --color-accent-primary-hover: #4f46e5;
+    --color-accent-primary-soft: rgba(99, 102, 241, 0.12);
+    --color-accent-solid: #4f46e5;
+    --color-accent-solid-hover: #4338ca;
+    --color-accent-text: #4338ca;
+
+    /* Header Surface (Flat, Calm Indigo) */
+    --color-header-bg: #4f46e5;
+    --color-header-text: #ffffff;
+    --color-header-hover: rgba(255, 255, 255, 0.14);
+    --color-header-border: rgba(15, 23, 42, 0.12);
+
+    /* Semantic Colors (AA-safe with white text on solid fills) */
+    --color-success: #047857;
+    --color-warning: #b45309;
+    --color-danger: #dc2626;
+    --color-info: #2563eb;
+
+    /* Soft Action Semantic Text */
+    --color-warning-text: #92400e;
+    --color-warning-soft: rgba(217, 119, 6, 0.12);
+    --color-danger-text: #b91c1c;
+    --color-danger-soft: rgba(220, 38, 38, 0.10);
+
+    /* Surfaces & Utility */
+    --color-table-stripe: #f8fafc;
+    --color-focus-ring: rgba(99, 102, 241, 0.35);
+    --font-primary: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+    --shadow-md: 0 4px 6px -1px rgba(15, 23, 42, 0.07), 0 2px 4px -2px rgba(15, 23, 42, 0.05);
+    --shadow-lg: 0 10px 25px -5px rgba(15, 23, 42, 0.14), 0 4px 10px -4px rgba(15, 23, 42, 0.08);
+    --radius-md: 8px;
+    --radius-lg: 12px;
+    --transition: 200ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+[data-theme="dark"] {
+    --color-bg-primary: #0f172a;
+    --color-bg-secondary: #162032;
+    --color-bg-elevated: #1e293b;
+    --color-bg-subtle: #172033;
+    --color-bg-glass: rgba(30, 41, 59, 0.92);
+    --color-text-primary: #f1f5f9;
+    --color-text-secondary: #94a3b8;
+    --color-border: #334155;
+    --color-border-subtle: #283548;
+
+    --color-accent-primary: #6366f1;
+    --color-accent-primary-hover: #818cf8;
+    --color-accent-primary-soft: rgba(99, 102, 241, 0.20);
+    --color-accent-solid: #4f46e5;
+    --color-accent-solid-hover: #6366f1;
+    --color-accent-text: #a5b4fc;
+
+    /* Calm Flat Dark Header */
+    --color-header-bg: #1e293b;
+    --color-header-text: #f1f5f9;
+    --color-header-hover: rgba(148, 163, 184, 0.16);
+    --color-header-border: #334155;
+
+    --color-warning-text: #fbbf24;
+    --color-warning-soft: rgba(251, 191, 36, 0.14);
+    --color-danger-text: #f87171;
+    --color-danger-soft: rgba(248, 113, 113, 0.14);
+
+    --color-table-stripe: #172033;
+    --color-focus-ring: rgba(129, 140, 248, 0.45);
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.28);
+    --shadow-md: 0 4px 8px -1px rgba(0, 0, 0, 0.32);
+    --shadow-lg: 0 12px 28px -4px rgba(0, 0, 0, 0.48);
+}
 
 /* --- Theme-Adaptive Scrollbars --- */
 ::-webkit-scrollbar {
@@ -23,84 +106,160 @@
 }
 
 ::-webkit-scrollbar-thumb:hover {
-    background-color: var(--color-accent-primary-soft);
-}
-
-[data-theme="dark"] ::-webkit-scrollbar-thumb {
-    background-color: #334155;
-}
-
-[data-theme="dark"] ::-webkit-scrollbar-thumb:hover {
     background-color: var(--color-accent-primary);
 }
 
-:root {
-    /* --- Authentic OncoDash Design Tokens (Light) --- */
-    --color-bg-primary: #f1f5f9;
-    --color-bg-secondary: #e2e8f0;
-    --color-bg-elevated: #ffffff;
-    --color-bg-glass: rgba(255, 255, 255, 0.7);
-    --color-text-primary: #0f172a;
-    --color-text-secondary: #475569;
-    --color-border: #e2e8f0;
-    
-    /* Corrected Indigo/Violet Palette */
-    --color-accent-primary: #6366f1;
-    --color-accent-primary-hover: #4f46e5;
-    --color-accent-primary-soft: rgba(99, 102, 241, 0.1);
-    
-    --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.07);
-    --radius-lg: 16px; /* Match Core LG */
-    --transition: 250ms cubic-bezier(0.4, 0, 0.2, 1);
-    
-    --gradient-primary: linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #a78bfa 100%);
+/* --- Base & Layout Overflow Safeguards --- */
+html,
+body,
+.wrapper {
+    max-width: 100%;
+    overflow-x: hidden;
 }
 
-[data-theme="dark"] {
-    --color-bg-primary: #0f172a;
-    --color-bg-secondary: #1e293b;
-    --color-bg-elevated: #1e293b;
-    --color-bg-glass: rgba(30, 41, 59, 0.75);
-    --color-text-primary: #f1f5f9;
-    --color-text-secondary: #94a3b8;
-    --color-border: #334155;
-    
-    --color-accent-primary: #818cf8;
-    --color-accent-primary-hover: #6366f1;
-    --color-accent-primary-soft: rgba(129, 140, 248, 0.15);
-}
-
-/* --- Global Overrides --- */
-body {
-    font-family: 'Inter', sans-serif !important;
-    background-color: var(--color-bg-primary) !important;
-    color: var(--color-text-primary) !important;
-    transition: var(--transition);
-}
-
-/* --- Global Theme & Content Overrides --- */
-body, 
-.content-wrapper, 
-.right-side, 
+body,
+.content-wrapper,
+.right-side,
 .main-footer,
 .content {
+    font-family: var(--font-primary) !important;
     background-color: var(--color-bg-primary) !important;
     color: var(--color-text-primary) !important;
-    transition: var(--transition);
+    transition: background-color var(--transition), color var(--transition);
 }
 
-/* --- Header & Theme Switcher (Shinydashboard Overrides) --- */
-.main-header .navbar, 
+.content-wrapper {
+    min-width: 0;
+    overflow-x: hidden;
+}
+
+a {
+    color: var(--color-accent-text);
+}
+
+a:hover,
+a:focus {
+    color: var(--color-accent-primary);
+}
+
+hr {
+    border-top-color: var(--color-border-subtle) !important;
+}
+
+.text-muted,
+.help-block,
+small.text-muted {
+    color: var(--color-text-secondary) !important;
+}
+
+/* Accessible global keyboard focus ring */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+.btn:focus-visible,
+[tabindex]:focus-visible {
+    outline: 2px solid var(--color-accent-primary) !important;
+    outline-offset: 2px;
+}
+
+/* --- Header & Branding (Calm Flat Style) --- */
+.main-header {
+    border-bottom: 1px solid var(--color-header-border);
+}
+
+.main-header .navbar,
 .main-header .logo {
-    background: var(--gradient-primary) !important;
-    transition: var(--transition);
+    background: var(--color-header-bg) !important;
+    color: var(--color-header-text) !important;
+    box-shadow: none !important;
+    transition: background-color var(--transition), color var(--transition);
 }
 
+.main-header .logo {
+    border-right: 1px solid var(--color-header-border);
+    padding: 0 14px !important;
+    display: flex !important;
+    align-items: center;
+    justify-content: flex-start;
+}
+
+.main-header .logo:hover {
+    background: var(--color-header-bg) !important;
+}
+
+.brand-unified {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    height: 100%;
+    min-width: 0;
+}
+
+.brand-logo {
+    width: 28px;
+    height: 28px;
+    flex-shrink: 0;
+    display: block;
+    border-radius: 7px;
+}
+
+.brand-text {
+    font-weight: 700;
+    font-size: 16.8px;
+    letter-spacing: -0.01em;
+    line-height: 1;
+    color: var(--color-header-text);
+    white-space: nowrap;
+}
+
+.main-header .navbar .sidebar-toggle {
+    color: var(--color-header-text) !important;
+    transition: background-color var(--transition);
+}
+
+.main-header .navbar .sidebar-toggle:hover,
+.main-header .navbar .sidebar-toggle:focus {
+    background: var(--color-header-hover) !important;
+    color: var(--color-header-text) !important;
+}
+
+.main-header .navbar .sidebar-toggle:focus-visible {
+    outline: 2px solid var(--color-header-text) !important;
+    outline-offset: -3px;
+}
+
+/* --- Theme Toggle Switch (Keyboard Accessible) --- */
 .theme-switch-container {
     height: 50px;
     display: flex;
     align-items: center;
-    padding: 0 15px;
+    padding: 0 14px;
+}
+
+.main-header .navbar-nav > li > a.theme-toggle-btn,
+.theme-toggle-btn {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    padding: 4px !important;
+    margin: 0;
+    border-radius: 99px;
+    background: transparent !important;
+    text-decoration: none !important;
+    line-height: 1;
+}
+
+.theme-toggle-btn:hover .theme-toggle {
+    background: rgba(255, 255, 255, 0.28);
+}
+
+.theme-toggle-btn:focus,
+.theme-toggle-btn:focus-visible {
+    outline: 2px solid var(--color-header-text) !important;
+    outline-offset: 2px;
+    background: transparent !important;
 }
 
 .theme-toggle {
@@ -108,14 +267,18 @@ body,
     width: 48px;
     height: 24px;
     border-radius: 99px;
-    background: rgba(255, 255, 255, 0.2);
-    border: 1px solid rgba(255, 255, 255, 0.3);
+    background: rgba(255, 255, 255, 0.18);
+    border: 1px solid rgba(255, 255, 255, 0.35);
     cursor: pointer;
-    transition: var(--transition);
-    display: flex;
+    transition: background-color var(--transition), border-color var(--transition);
+    display: inline-flex;
     align-items: center;
-    text-decoration: none !important;
     overflow: hidden;
+}
+
+[data-theme="dark"] .theme-toggle {
+    background: rgba(99, 102, 241, 0.28);
+    border-color: rgba(165, 180, 252, 0.45);
 }
 
 .theme-toggle::after {
@@ -126,9 +289,9 @@ body,
     width: 18px;
     height: 18px;
     border-radius: 50%;
-    background: white;
-    box-shadow: 0 2px 4px rgba(0,0,0,0.2);
-    transition: transform 300ms cubic-bezier(0.34, 1.56, 0.64, 1);
+    background: #ffffff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
+    transition: transform 250ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 [data-theme="dark"] .theme-toggle::after {
@@ -140,377 +303,380 @@ body,
     top: 50%;
     transform: translateY(-50%);
     font-size: 10px;
-    color: white !important;
+    color: #ffffff !important;
     transition: opacity var(--transition);
     pointer-events: none;
 }
 
 .theme-toggle .fa-sun { left: 7px; opacity: 1; }
-.theme-toggle .fa-moon { right: 7px; opacity: 0.5; }
+.theme-toggle .fa-moon { right: 7px; opacity: 0.55; }
 
-[data-theme="dark"] .theme-toggle .fa-sun { opacity: 0.5; }
+[data-theme="dark"] .theme-toggle .fa-sun { opacity: 0.55; }
 [data-theme="dark"] .theme-toggle .fa-moon { opacity: 1; }
 
-/* --- Sidebar (High Contrast & Branded) --- */
-.main-sidebar {
+/* --- Sidebar (Clear Active State & Visible Keyboard Focus) --- */
+.main-sidebar,
+.left-side {
     background-color: var(--color-bg-secondary) !important;
     border-right: 1px solid var(--color-border);
-    transition: var(--transition);
+    transition: background-color var(--transition), border-color var(--transition);
 }
 
 .sidebar-menu > li > a {
     color: var(--color-text-primary) !important;
     font-weight: 600 !important;
-    transition: var(--transition);
     border-left: 3px solid transparent !important;
+    background: transparent !important;
+    transition: background-color var(--transition), color var(--transition), border-color var(--transition);
 }
 
-/* Fix: Sub-menu backgrounds must match the theme */
+.sidebar-menu > li:hover > a {
+    background: var(--color-accent-primary-soft) !important;
+    color: var(--color-accent-text) !important;
+}
+
+/* Keep expanded treeview headers understated so the active sub-item stands out */
+.sidebar-menu > li.treeview.active > a,
+.sidebar-menu > li.treeview.menu-open > a {
+    background: transparent !important;
+    color: var(--color-text-primary) !important;
+    border-left-color: transparent !important;
+}
+
+.sidebar-menu > li.treeview.active > a:hover,
+.sidebar-menu > li.treeview.menu-open > a:hover {
+    background: var(--color-accent-primary-soft) !important;
+    color: var(--color-accent-text) !important;
+}
+
+/* Standalone top-level active item (System Status, Export) */
+.sidebar-menu > li.active:not(.treeview) > a {
+    background: var(--color-accent-primary-soft) !important;
+    color: var(--color-accent-text) !important;
+    border-left: 3px solid var(--color-accent-primary) !important;
+    font-weight: 700 !important;
+}
+
+.sidebar-menu > li.active:not(.treeview) > a > .fa,
+.sidebar-menu > li.active:not(.treeview) > a > .fas,
+.sidebar-menu > li.active:not(.treeview) > a > .far {
+    color: var(--color-accent-primary) !important;
+}
+
+/* Sub-menu list & items */
 .sidebar-menu .treeview-menu {
     background-color: var(--color-bg-primary) !important;
+    padding: 4px 0 !important;
 }
 
 .sidebar-menu .treeview-menu > li > a {
     color: var(--color-text-secondary) !important;
     font-weight: 500 !important;
-    padding-left: 35px !important;
-    transition: var(--transition);
+    padding: 8px 12px 8px 32px !important;
+    border-left: 3px solid transparent !important;
+    transition: background-color var(--transition), color var(--transition), border-color var(--transition);
 }
 
-.sidebar-menu .treeview-menu > li:hover > a,
+.sidebar-menu .treeview-menu > li:hover > a {
+    color: var(--color-accent-text) !important;
+    background: var(--color-accent-primary-soft) !important;
+}
+
 .sidebar-menu .treeview-menu > li.active > a {
-    color: var(--color-accent-primary) !important;
+    color: var(--color-accent-text) !important;
     background: var(--color-accent-primary-soft) !important;
-}
-
-/* Specific Light Mode Polish for Sub-menus */
-[data-theme="light"] .sidebar-menu .treeview-menu > li > a {
-    color: #334155 !important; /* Darker Slate for maximum readability */
-}
-
-.sidebar-menu > li:hover > a,
-.sidebar-menu > li.active > a {
-    background: var(--color-accent-primary-soft) !important;
-    color: var(--color-accent-primary) !important;
-    border-left-color: var(--color-accent-primary) !important;
-}
-
-/* --- Functional Color Overrides (Sync with Core) --- */
-.btn-success { background-color: var(--color-success) !important; }
-.btn-warning { background-color: var(--color-warning) !important; }
-.btn-danger  { background-color: var(--color-danger) !important; }
-.btn-info    { background-color: var(--color-info) !important; }
-
-/* --- Dashboard Boxes (Universal Brand Gradient) --- */
-.box {
-    background: var(--color-bg-elevated) !important;
-    border: 1px solid var(--color-border) !important;
-    border-top: none !important;
-    border-radius: var(--radius-lg) !important;
-    box-shadow: var(--shadow-md) !important;
-    transition: var(--transition);
-    overflow: hidden;
-    margin-bottom: 20px;
-}
-
-/* Aggressive Universal Override for ALL Box Headers */
-.box-header,
-[class*="box-"] > .box-header {
-    background: var(--gradient-primary) !important;
-    color: white !important;
-    padding: 12px 20px !important;
-    border-bottom: 1px solid rgba(0, 0, 0, 0.05) !important;
-}
-
-.box-title {
-    color: white !important;
+    border-left: 3px solid var(--color-accent-primary) !important;
     font-weight: 700 !important;
 }
 
-.box-header .box-title {
-    color: var(--color-text-primary) !important;
-}
-
-/* --- Inputs --- */
-.form-control, .selectize-input {
-    background-color: var(--color-bg-elevated) !important;
-    border: 1.5px solid var(--color-border) !important;
-    color: var(--color-text-primary) !important;
-    border-radius: 8px !important;
-}
-
-.selectize-dropdown {
-    background-color: var(--color-bg-elevated) !important;
-    border: 1.5px solid var(--color-border) !important;
-    color: var(--color-text-primary) !important;
-}
-
-/* --- Tables --- */
-.dataTables_wrapper, .gt_table {
-    color: var(--color-text-primary) !important;
-}
-
-table.dataTable thead th {
-    background-color: var(--color-bg-secondary) !important;
-    color: var(--color-text-secondary) !important;
-    border-bottom: 2px solid var(--color-accent-primary) !important;
-}
-
-/* --- Unified Footer --- */
-.footer-unified {
-    margin-top: auto;
-    padding: 2rem 0;
-    text-align: center;
-    border-top: 1px solid var(--color-border);
-}
-
-.text-sm-footer {
-    font-size: 0.875rem;
-    color: var(--color-text-secondary);
-}
-
-.gradient-text-alt {
-    background: linear-gradient(135deg, #7c3aed, #a78bfa);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    font-weight: 700;
-}
-
-/* --- Theme Toggle Switch --- */
-.theme-switch-container {
-    display: flex;
-    align-items: center;
-    padding: 10px 15px;
-}
-
-/* --- Analysis Controls (Premium Overhaul) --- */
-.analysis-controls-group {
-    padding: 15px 0;
-}
-
-.analysis-controls-group .btn {
-    border-radius: 8px;
-    border: none;
-    transition: var(--transition);
-    font-weight: 600;
-    letter-spacing: 0.3px;
-    margin-bottom: 8px;
-}
-
-/* Primary Action: Run Analysis */
-.analysis-controls-group .btn-success {
-    background: linear-gradient(135deg, var(--color-accent-primary), var(--color-accent-primary-hover));
-    box-shadow: 0 4px 12px var(--color-accent-primary-soft);
-    color: white !important;
-}
-
-.analysis-controls-group .btn-success:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 6px 18px var(--color-accent-primary-soft);
-    opacity: 0.95;
-}
-
-/* Reset and Abort */
-.analysis-controls-group .btn-warning {
-    background: rgba(245, 158, 11, 0.1);
-    color: #f59e0b !important;
-    border: 1px solid rgba(245, 158, 11, 0.3);
-}
-
-.analysis-controls-group .btn-danger {
-    background: rgba(239, 68, 68, 0.1);
-    color: #ef4444 !important;
-    border: 1px solid rgba(239, 68, 68, 0.3);
-}
-
-.analysis-controls-group .btn-warning:hover,
-.analysis-controls-group .btn-danger:hover {
-    background: currentColor;
-    color: white !important;
-}
-
-/* --- Table & Plot Export Controls (Premium Pill Style) --- */
-.btn-info.btn-xs, .btn-secondary.btn-xs, .btn-link.btn-xs {
-    background: var(--color-bg-glass) !important;
+.sidebar-menu .treeview-menu > li.active > a > i {
     color: var(--color-accent-primary) !important;
+}
+
+/* Visible keyboard focus in sidebar */
+.sidebar-menu a:focus-visible {
+    outline: 2px solid var(--color-accent-primary) !important;
+    outline-offset: -2px !important;
+    background: var(--color-accent-primary-soft) !important;
+    color: var(--color-accent-text) !important;
+}
+
+/* --- Dashboard Boxes (Flat Calm Headers, Thin Accent Top Bar) --- */
+.box {
+    background: var(--color-bg-elevated) !important;
     border: 1px solid var(--color-border) !important;
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-    border-radius: 99px !important; /* Premium Pill Shape */
-    padding: 6px 16px !important;
+    border-top: 3px solid var(--color-accent-primary) !important;
+    border-radius: var(--radius-lg) !important;
+    box-shadow: var(--shadow-sm) !important;
+    transition: background-color var(--transition), border-color var(--transition);
+    overflow: visible;
+    margin-bottom: 20px;
+}
+
+.box.box-success { border-top-color: var(--color-success) !important; }
+.box.box-warning { border-top-color: var(--color-warning) !important; }
+.box.box-danger  { border-top-color: var(--color-danger) !important; }
+.box.box-info    { border-top-color: var(--color-info) !important; }
+
+.box-header,
+.box.box-solid > .box-header,
+[class*="box-"] > .box-header {
+    background: var(--color-bg-subtle) !important;
+    color: var(--color-text-primary) !important;
+    padding: 12px 18px !important;
+    border-bottom: 1px solid var(--color-border-subtle) !important;
+    border-radius: calc(var(--radius-lg) - 3px) calc(var(--radius-lg) - 3px) 0 0;
+}
+
+.box-header .box-title,
+.box-title {
+    color: var(--color-text-primary) !important;
     font-weight: 600 !important;
-    font-size: 11px !important;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    transition: var(--transition);
-    text-decoration: none !important;
-    display: inline-flex;
+    font-size: 16px !important;
+    letter-spacing: -0.01em;
+}
+
+.box-header .box-tools .btn-box-tool {
+    color: var(--color-text-secondary) !important;
+}
+
+.box-header .box-tools .btn-box-tool:hover,
+.box-header .box-tools .btn-box-tool:focus {
+    color: var(--color-text-primary) !important;
+}
+
+.box-body {
+    color: var(--color-text-primary);
+    border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+    max-width: 100%;
+}
+
+/* --- Empty Dataset State --- */
+body:not(.has-dataset) .needs-dataset-exclusive > .needs-dataset-content {
+    display: none;
+}
+
+body.has-dataset .empty-dataset-state {
+    display: none;
+}
+
+.empty-dataset-state {
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 6px;
+    justify-content: space-between;
+    gap: 12px 16px;
+    padding: 16px 20px;
+    margin-bottom: 18px;
+    background: var(--color-bg-elevated);
+    border: 1px solid var(--color-border);
+    border-left: 4px solid var(--color-accent-primary);
+    border-radius: var(--radius-lg);
     box-shadow: var(--shadow-sm);
 }
 
-.btn-info.btn-xs:hover, .btn-secondary.btn-xs:hover, .btn-link.btn-xs:hover {
-    background: var(--color-accent-primary) !important;
-    color: white !important;
-    transform: translateY(-1px);
-    box-shadow: var(--shadow-md);
-    border-color: var(--color-accent-primary) !important;
+.empty-dataset-text {
+    margin: 0;
+    font-size: 15.2px;
+    font-weight: 500;
+    color: var(--color-text-primary);
 }
 
-/* --- Theme-Adaptive Tables (GT & Standard) --- */
-.gt_table {
-    background-color: var(--color-bg-elevated) !important;
-    color: var(--color-text-primary) !important;
-    font-family: var(--font-primary) !important;
-    border-collapse: collapse !important;
-    margin: 10px 0 !important;
-    border-radius: 8px !important;
-    overflow: hidden !important;
+.go-import-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
 }
 
-.gt_row {
-    background-color: var(--color-bg-elevated) !important;
-    color: var(--color-text-primary) !important;
-    border-bottom: 1px solid var(--color-border) !important;
-}
-
-.gt_col_heading {
-    background-color: var(--color-bg-secondary) !important;
-    color: var(--color-text-primary) !important;
-    font-weight: 700 !important;
-    text-transform: uppercase !important;
-    font-size: 12px !important;
-    border-bottom: 2px solid var(--color-border) !important;
-}
-
-.gt_column_spanner_bg {
-    background-color: var(--color-bg-secondary) !important;
-}
-
-.gt_summary_row {
-    background-color: var(--color-bg-secondary) !important;
-}
-
-/* Fix for dark mode cell text contrast */
-[data-theme="dark"] .gt_row {
-    border-bottom: 1px solid #334155 !important;
-}
-
-[data-theme="dark"] .gt_col_heading {
-    border-bottom: 2px solid #334155 !important;
-}
-
-/* Force standard tables to behave */
-table.table-condensed, table.dataframe {
-    background-color: var(--color-bg-elevated) !important;
-    color: var(--color-text-primary) !important;
-}
-
-/* --- Dashboard Boxes (Unified & Premium) --- */
-.box {
-    background: var(--color-bg-elevated) !important;
-    border: 1px solid var(--color-border) !important;
-    border-top: none !important; /* Remove the standard border-top */
-    border-radius: var(--radius-lg) !important;
-    box-shadow: var(--shadow-md) !important;
-    transition: var(--transition);
+/* --- Plots: Prevent Box Overflow --- */
+.box-body .shiny-plot-output {
+    max-width: 100% !important;
     overflow: hidden;
-    margin-bottom: 20px;
 }
 
-/* Integrated Accent Bar in Header */
-.box-header {
-    background: var(--color-accent-primary) !important;
-    color: white !important;
-    padding: 15px 20px !important;
-    position: relative;
-    border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+.box-body .shiny-plot-output img {
+    max-width: 100%;
+    height: auto;
+    display: block;
 }
 
-/* Adding the brand decorator as a pseudo-element for perfect alignment */
-.box-header::before {
-    content: "";
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 4px;
-    background: rgba(255, 255, 255, 0.3); /* Subtle top light */
+/* --- Inputs, Labels & Form Controls (WCAG AA in Light & Dark) --- */
+label,
+.control-label,
+.checkbox label,
+.radio label,
+.shiny-input-container label {
+    color: var(--color-text-primary);
+    font-weight: 500;
 }
 
-.box-title {
-    color: white !important;
-    font-weight: 700 !important;
-    font-size: 1.15rem !important;
-    letter-spacing: 0.2px;
+input[type="checkbox"],
+input[type="radio"] {
+    accent-color: var(--color-accent-primary);
 }
 
-/* --- Premium File Input & Progress Bar --- */
+.form-control,
+input.form-control,
+select.form-control,
+textarea.form-control {
+    background-color: var(--color-bg-elevated) !important;
+    border: 1px solid var(--color-border) !important;
+    color: var(--color-text-primary) !important;
+    border-radius: var(--radius-md) !important;
+    box-shadow: none !important;
+    transition: border-color var(--transition), box-shadow var(--transition);
+}
+
+.form-control::placeholder,
+textarea.form-control::placeholder {
+    color: var(--color-text-secondary) !important;
+    opacity: 0.85;
+}
+
+.form-control:focus {
+    border-color: var(--color-accent-primary) !important;
+    box-shadow: 0 0 0 3px var(--color-focus-ring) !important;
+    outline: none;
+}
+
+.form-control[disabled],
+.form-control[readonly],
+fieldset[disabled] .form-control {
+    background-color: var(--color-bg-secondary) !important;
+    color: var(--color-text-secondary) !important;
+    opacity: 0.85;
+}
+
+/* File Input & Upload Progress */
 .shiny-input-container .input-group {
-    border-radius: 8px;
+    border-radius: var(--radius-md);
     overflow: hidden;
     border: 1px solid var(--color-border);
     background: var(--color-bg-elevated);
-    transition: var(--transition);
+    transition: border-color var(--transition), box-shadow var(--transition);
 }
 
 .shiny-input-container .input-group:focus-within {
     border-color: var(--color-accent-primary);
-    box-shadow: 0 0 0 3px var(--color-accent-primary-soft);
+    box-shadow: 0 0 0 3px var(--color-focus-ring);
 }
 
 .input-group-btn .btn-file {
     background: var(--color-accent-primary-soft) !important;
-    color: var(--color-accent-primary) !important;
+    color: var(--color-accent-text) !important;
     border: none !important;
     border-right: 1px solid var(--color-border) !important;
-    padding: 8px 20px;
+    padding: 8px 16px;
     font-weight: 600;
     border-radius: 0 !important;
-    transition: var(--transition);
+    transition: background-color var(--transition), color var(--transition);
 }
 
 .input-group-btn .btn-file:hover {
-    background: var(--color-accent-primary) !important;
-    color: white !important;
+    background: var(--color-accent-solid) !important;
+    color: #ffffff !important;
 }
 
-.shiny-input-container .form-control {
+.shiny-input-container .input-group .form-control {
     border: none !important;
     background: transparent !important;
     color: var(--color-text-primary) !important;
     box-shadow: none !important;
     height: auto;
-    padding: 8px 15px;
+    padding: 8px 12px;
 }
 
-/* Redesigned Progress Bar */
 .shiny-input-container .progress {
     height: 16px !important;
-    margin-top: 15px;
+    margin-top: 12px;
     border-radius: 99px;
     background-color: var(--color-bg-secondary) !important;
-    box-shadow: inset 0 1px 2px rgba(0,0,0,0.1);
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.12);
     overflow: hidden;
-    position: relative;
 }
 
 .shiny-input-container .progress-bar {
-    background: var(--gradient-primary) !important;
+    background: var(--color-accent-solid) !important;
     line-height: 16px;
     font-size: 10px;
     font-weight: 700;
-    color: white !important;
-    transition: width 0.4s ease;
+    color: #ffffff !important;
+    transition: width 0.3s ease;
 }
 
-/* --- Selectize Dropdown (Glassmorphism & Depth) --- */
-.selectize-control.multi .selectize-input > div {
+/* Ion Range Sliders */
+.irs--shiny .irs-bar {
     background: var(--color-accent-primary) !important;
-    color: white !important;
-    border-radius: 4px;
+    border-color: var(--color-accent-primary) !important;
+}
+
+.irs--shiny .irs-single,
+.irs--shiny .irs-from,
+.irs--shiny .irs-to {
+    background-color: var(--color-accent-solid) !important;
+    color: #ffffff !important;
+}
+
+.irs--shiny .irs-line {
+    background: var(--color-border) !important;
+    border-color: var(--color-border) !important;
+}
+
+.irs--shiny .irs-min,
+.irs--shiny .irs-max {
+    background: var(--color-bg-secondary) !important;
+    color: var(--color-text-secondary) !important;
+}
+
+.irs--shiny .irs-grid-text {
+    color: var(--color-text-secondary) !important;
+}
+
+/* --- Selectize Inputs & Dropdowns --- */
+.selectize-input,
+.selectize-input.full {
+    background-color: var(--color-bg-elevated) !important;
+    border: 1px solid var(--color-border) !important;
+    border-radius: var(--radius-md) !important;
+    color: var(--color-text-primary) !important;
+    padding: 7px 12px !important;
+    box-shadow: none !important;
+    transition: border-color var(--transition), box-shadow var(--transition);
+}
+
+.selectize-input > input {
+    color: var(--color-text-primary) !important;
+}
+
+.selectize-input > input::placeholder {
+    color: var(--color-text-secondary) !important;
+}
+
+.selectize-control.single .selectize-input::after {
+    border-color: var(--color-text-secondary) transparent transparent transparent !important;
+}
+
+.selectize-control.single .selectize-input.dropdown-active::after {
+    border-color: transparent transparent var(--color-text-secondary) transparent !important;
+}
+
+.selectize-input.focus {
+    border-color: var(--color-accent-primary) !important;
+    box-shadow: 0 0 0 3px var(--color-focus-ring) !important;
+}
+
+.selectize-control.multi .selectize-input > div {
+    background: var(--color-accent-solid) !important;
+    color: #ffffff !important;
+    border: none !important;
+    border-radius: 5px;
     padding: 2px 8px;
+}
+
+.selectize-control.multi .selectize-input > div .remove {
+    color: #ffffff !important;
+    border-left-color: rgba(255, 255, 255, 0.25) !important;
 }
 
 .selectize-dropdown {
@@ -518,40 +684,553 @@ table.table-condensed, table.dataframe {
     color: var(--color-text-primary) !important;
     border: 1px solid var(--color-border) !important;
     border-radius: var(--radius-md) !important;
-    box-shadow: var(--shadow-xl) !important;
-    z-index: 10000 !important; /* Ensure it stays above everything */
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    margin-top: 5px;
+    box-shadow: var(--shadow-lg) !important;
+    z-index: 10000 !important;
+    margin-top: 4px;
     overflow: hidden;
 }
 
-.selectize-dropdown-content .option {
-    padding: 10px 15px;
-    transition: var(--transition);
+.selectize-dropdown .optgroup-header {
+    background: var(--color-bg-secondary) !important;
+    color: var(--color-text-secondary) !important;
+    font-weight: 600;
 }
 
+.selectize-dropdown-content .option {
+    padding: 8px 12px;
+    color: var(--color-text-primary) !important;
+    background: transparent;
+    transition: background-color var(--transition), color var(--transition);
+}
+
+.selectize-dropdown-content .option:hover,
 .selectize-dropdown-content .active {
     background: var(--color-accent-primary-soft) !important;
-    color: var(--color-accent-primary) !important;
+    color: var(--color-accent-text) !important;
 }
 
-.selectize-input {
+.selectize-dropdown-content .option.selected {
+    background: var(--color-accent-solid) !important;
+    color: #ffffff !important;
+}
+
+/* --- Tabs Inside Boxes & Batch Links --- */
+.nav-tabs {
+    border-bottom: 1px solid var(--color-border) !important;
+    display: flex;
+    flex-wrap: wrap;
+}
+
+.nav-tabs > li > a {
+    color: var(--color-text-secondary) !important;
+    border-radius: 6px 6px 0 0;
+    font-weight: 500;
+    transition: background-color var(--transition), color var(--transition);
+}
+
+.nav-tabs > li > a:hover,
+.nav-tabs > li > a:focus {
+    background-color: var(--color-accent-primary-soft) !important;
+    color: var(--color-accent-text) !important;
+    border-color: transparent !important;
+}
+
+.nav-tabs > li.active > a,
+.nav-tabs > li.active > a:hover,
+.nav-tabs > li.active > a:focus {
+    background-color: var(--color-bg-elevated) !important;
+    color: var(--color-accent-text) !important;
+    border-color: var(--color-border) var(--color-border) transparent !important;
+    font-weight: 600;
+}
+
+.batch-select-row {
+    margin-bottom: 8px;
+    font-size: 12px;
+    color: var(--color-text-secondary);
+}
+
+.batch-link {
+    color: var(--color-accent-text) !important;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.batch-link:hover {
+    text-decoration: underline;
+}
+
+/* --- Code & Verbatim Outputs --- */
+pre,
+.shiny-text-output {
+    background-color: var(--color-bg-subtle) !important;
+    color: var(--color-text-primary) !important;
+    border: 1px solid var(--color-border) !important;
+    border-radius: var(--radius-md);
+    max-width: 100%;
+    overflow-x: auto;
+}
+
+code {
+    background-color: var(--color-accent-primary-soft);
+    color: var(--color-accent-text);
+    padding: 2px 5px;
+    border-radius: 4px;
+}
+
+/* --- Buttons & Action Controls --- */
+.btn {
+    border-radius: var(--radius-md);
+    font-weight: 600;
+    transition: background-color var(--transition), color var(--transition), border-color var(--transition);
+}
+
+.btn-default {
+    background-color: var(--color-bg-subtle) !important;
+    color: var(--color-text-primary) !important;
+    border: 1px solid var(--color-border) !important;
+}
+
+.btn-default:hover,
+.btn-default:focus {
+    background-color: var(--color-bg-secondary) !important;
+    color: var(--color-text-primary) !important;
+    border-color: var(--color-border) !important;
+}
+
+.btn-primary {
+    background-color: var(--color-accent-solid) !important;
+    border-color: var(--color-accent-solid) !important;
+    color: #ffffff !important;
+}
+
+.btn-primary:hover,
+.btn-primary:focus {
+    background-color: var(--color-accent-solid-hover) !important;
+    border-color: var(--color-accent-solid-hover) !important;
+    color: #ffffff !important;
+}
+
+.btn-success {
+    background-color: var(--color-success) !important;
+    border-color: var(--color-success) !important;
+    color: #ffffff !important;
+}
+
+.btn-warning {
+    background-color: var(--color-warning) !important;
+    border-color: var(--color-warning) !important;
+    color: #ffffff !important;
+}
+
+.btn-danger {
+    background-color: var(--color-danger) !important;
+    border-color: var(--color-danger) !important;
+    color: #ffffff !important;
+}
+
+.btn-info {
+    background-color: var(--color-info) !important;
+    border-color: var(--color-info) !important;
+    color: #ffffff !important;
+}
+
+.analysis-controls-group {
+    padding: 10px 0;
+}
+
+.analysis-controls-group .btn {
+    border-radius: var(--radius-md);
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    margin-bottom: 6px;
+}
+
+.analysis-controls-group .btn-success {
+    background-color: var(--color-accent-solid) !important;
+    border: 1px solid var(--color-accent-solid) !important;
+    color: #ffffff !important;
+    box-shadow: var(--shadow-sm);
+}
+
+.analysis-controls-group .btn-success:hover,
+.analysis-controls-group .btn-success:focus {
+    background-color: var(--color-accent-solid-hover) !important;
+    border-color: var(--color-accent-solid-hover) !important;
+    color: #ffffff !important;
+}
+
+.analysis-controls-group .btn-warning {
+    background-color: var(--color-warning-soft) !important;
+    color: var(--color-warning-text) !important;
+    border: 1px solid var(--color-warning) !important;
+}
+
+.analysis-controls-group .btn-warning:hover,
+.analysis-controls-group .btn-warning:focus {
+    background-color: var(--color-warning) !important;
+    color: #ffffff !important;
+}
+
+.analysis-controls-group .btn-danger {
+    background-color: var(--color-danger-soft) !important;
+    color: var(--color-danger-text) !important;
+    border: 1px solid var(--color-danger) !important;
+}
+
+.analysis-controls-group .btn-danger:hover,
+.analysis-controls-group .btn-danger:focus {
+    background-color: var(--color-danger) !important;
+    color: #ffffff !important;
+}
+
+/* Table & Plot Export Pill Controls */
+.btn-info.btn-xs,
+.btn-secondary.btn-xs,
+.btn-link.btn-xs {
+    background: var(--color-bg-subtle) !important;
+    color: var(--color-accent-text) !important;
+    border: 1px solid var(--color-border) !important;
+    border-radius: 99px !important;
+    padding: 5px 14px !important;
+    font-weight: 600 !important;
+    font-size: 11px !important;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    text-decoration: none !important;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    box-shadow: var(--shadow-sm);
+}
+
+.btn-info.btn-xs:hover,
+.btn-secondary.btn-xs:hover,
+.btn-link.btn-xs:hover,
+.btn-info.btn-xs:focus,
+.btn-secondary.btn-xs:focus,
+.btn-link.btn-xs:focus {
+    background: var(--color-accent-solid) !important;
+    color: #ffffff !important;
+    border-color: var(--color-accent-solid) !important;
+}
+
+/* --- DataTables (DT) — Full Light & Dark Contrast --- */
+.dataTables_wrapper {
+    color: var(--color-text-primary) !important;
+    max-width: 100%;
+    overflow-x: auto;
+}
+
+.dataTables_wrapper .dataTables_length,
+.dataTables_wrapper .dataTables_filter,
+.dataTables_wrapper .dataTables_info,
+.dataTables_wrapper .dataTables_processing,
+.dataTables_wrapper .dataTables_paginate {
+    color: var(--color-text-secondary) !important;
+}
+
+.dataTables_wrapper .dataTables_filter input,
+.dataTables_wrapper .dataTables_length select {
+    background-color: var(--color-bg-elevated) !important;
+    color: var(--color-text-primary) !important;
+    border: 1px solid var(--color-border) !important;
+    border-radius: 6px;
+    padding: 4px 8px;
+}
+
+.dataTables_wrapper .dataTables_processing {
+    background: var(--color-bg-elevated) !important;
+    color: var(--color-text-primary) !important;
+    border: 1px solid var(--color-border) !important;
+}
+
+table.dataTable {
+    color: var(--color-text-primary) !important;
+    background-color: var(--color-bg-elevated) !important;
+    border-color: var(--color-border) !important;
+}
+
+table.dataTable thead th,
+table.dataTable thead td,
+table.dataTable tfoot th,
+table.dataTable tfoot td {
+    background-color: var(--color-bg-secondary) !important;
+    color: var(--color-text-primary) !important;
+    border-bottom: 2px solid var(--color-border) !important;
+    border-color: var(--color-border) !important;
+}
+
+table.dataTable tbody tr,
+table.dataTable.stripe tbody tr.odd,
+table.dataTable.display tbody tr.odd {
+    background-color: var(--color-bg-elevated) !important;
+    color: var(--color-text-primary) !important;
+}
+
+table.dataTable.stripe tbody tr.even,
+table.dataTable.display tbody tr.even {
+    background-color: var(--color-table-stripe) !important;
+    color: var(--color-text-primary) !important;
+}
+
+table.dataTable.hover tbody tr:hover,
+table.dataTable.display tbody tr:hover {
+    background-color: var(--color-accent-primary-soft) !important;
+}
+
+table.dataTable tbody tr.selected,
+table.dataTable.display tbody tr.selected,
+table.dataTable.stripe tbody tr.selected {
+    background-color: var(--color-accent-solid) !important;
+    color: #ffffff !important;
+}
+
+table.dataTable.order-column tbody tr > .sorting_1,
+table.dataTable.order-column tbody tr > .sorting_2,
+table.dataTable.order-column tbody tr > .sorting_3,
+table.dataTable.display tbody tr > .sorting_1,
+table.dataTable.display tbody tr > .sorting_2,
+table.dataTable.display tbody tr > .sorting_3 {
+    background-color: transparent !important;
+}
+
+table.dataTable tbody td,
+table.dataTable tbody th {
+    border-color: var(--color-border-subtle) !important;
+    color: inherit;
+}
+
+/* Preserve readability of pastel status cells styled via DT::formatStyle in dark mode */
+[data-theme="dark"] table.dataTable tbody td[style*="background-color"] {
+    color: #0f172a !important;
+}
+
+.dataTables_wrapper .dataTables_paginate .paginate_button,
+.dataTables_wrapper .dataTables_paginate .paginate_button a,
+.pagination > li > a,
+.pagination > li > span {
+    color: var(--color-text-primary) !important;
     background: var(--color-bg-elevated) !important;
     border: 1px solid var(--color-border) !important;
-    border-radius: 8px !important;
-    color: var(--color-text-primary) !important;
-    padding: 8px 12px !important;
-    box-shadow: none !important;
-    transition: var(--transition);
+    border-radius: 6px !important;
 }
 
-.selectize-input.focus {
+.dataTables_wrapper .dataTables_paginate .paginate_button:hover,
+.pagination > li > a:hover {
+    background: var(--color-accent-primary-soft) !important;
+    color: var(--color-accent-text) !important;
     border-color: var(--color-accent-primary) !important;
-    box-shadow: 0 0 0 3px var(--color-accent-primary-soft) !important;
 }
 
-/* --- Manuscript narrative panels --- */
+.dataTables_wrapper .dataTables_paginate .paginate_button.current,
+.dataTables_wrapper .dataTables_paginate .paginate_button.current:hover,
+.pagination > .active > a,
+.pagination > .active > a:hover,
+.pagination > .active > span {
+    background: var(--color-accent-solid) !important;
+    color: #ffffff !important;
+    border-color: var(--color-accent-solid) !important;
+}
+
+.dataTables_wrapper .dataTables_paginate .paginate_button.disabled,
+.dataTables_wrapper .dataTables_paginate .paginate_button.disabled:hover,
+.pagination > .disabled > a,
+.pagination > .disabled > span {
+    color: var(--color-text-secondary) !important;
+    background: transparent !important;
+    opacity: 0.55;
+}
+
+/* --- GT & Standard Bootstrap Tables --- */
+.box-body > .shiny-html-output,
+.box-body [id*="cont_"] {
+    max-width: 100%;
+    overflow-x: auto;
+}
+
+.gt_table {
+    background-color: var(--color-bg-elevated) !important;
+    color: var(--color-text-primary) !important;
+    font-family: var(--font-primary) !important;
+    border-collapse: collapse !important;
+    border-color: var(--color-border) !important;
+    margin: 10px 0 !important;
+    max-width: 100%;
+}
+
+.gt_heading,
+.gt_title,
+.gt_subtitle,
+.gt_footnotes,
+.gt_sourcenotes {
+    background-color: var(--color-bg-elevated) !important;
+    color: var(--color-text-primary) !important;
+    border-color: var(--color-border) !important;
+}
+
+.gt_subtitle,
+.gt_footnotes,
+.gt_sourcenotes {
+    color: var(--color-text-secondary) !important;
+}
+
+.gt_col_headings,
+.gt_col_heading,
+.gt_column_spanner_outer,
+.gt_column_spanner,
+.gt_column_spanner_bg,
+.gt_group_heading,
+.gt_summary_row,
+.gt_grand_summary_row {
+    background-color: var(--color-bg-secondary) !important;
+    color: var(--color-text-primary) !important;
+    border-color: var(--color-border) !important;
+}
+
+.gt_col_heading {
+    font-weight: 700 !important;
+    font-size: 12px !important;
+    border-bottom: 2px solid var(--color-border) !important;
+}
+
+.gt_row,
+.gt_stub,
+.gt_table td {
+    background-color: var(--color-bg-elevated) !important;
+    color: var(--color-text-primary) !important;
+    border-color: var(--color-border-subtle) !important;
+}
+
+.gt_striped {
+    background-color: var(--color-table-stripe) !important;
+}
+
+table.table,
+table.table-condensed,
+table.dataframe {
+    background-color: var(--color-bg-elevated) !important;
+    color: var(--color-text-primary) !important;
+    border-color: var(--color-border) !important;
+}
+
+.table > thead > tr > th,
+.table > tbody > tr > th,
+.table > tbody > tr > td {
+    border-color: var(--color-border-subtle) !important;
+}
+
+.table-striped > tbody > tr:nth-of-type(odd) {
+    background-color: var(--color-table-stripe) !important;
+}
+
+/* --- Info Boxes --- */
+.info-box {
+    background-color: var(--color-bg-elevated) !important;
+    color: var(--color-text-primary) !important;
+    border: 1px solid var(--color-border) !important;
+    border-radius: var(--radius-md) !important;
+    box-shadow: var(--shadow-sm) !important;
+    overflow: hidden;
+}
+
+.info-box-text {
+    color: var(--color-text-secondary) !important;
+}
+
+.info-box-number {
+    color: var(--color-text-primary) !important;
+}
+
+/* --- Modals (Readable in Light & Dark) --- */
+.modal-content {
+    background-color: var(--color-bg-elevated) !important;
+    color: var(--color-text-primary) !important;
+    border: 1px solid var(--color-border) !important;
+    border-radius: var(--radius-lg) !important;
+    box-shadow: var(--shadow-lg) !important;
+}
+
+.modal-header {
+    background-color: var(--color-bg-subtle) !important;
+    color: var(--color-text-primary) !important;
+    border-bottom: 1px solid var(--color-border) !important;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+
+.modal-title {
+    color: var(--color-text-primary) !important;
+    font-weight: 600;
+}
+
+.modal-header .close {
+    color: var(--color-text-primary) !important;
+    opacity: 0.75;
+    text-shadow: none !important;
+}
+
+.modal-header .close:hover {
+    opacity: 1;
+}
+
+.modal-body {
+    background-color: var(--color-bg-elevated) !important;
+    color: var(--color-text-primary) !important;
+}
+
+.modal-footer {
+    background-color: var(--color-bg-subtle) !important;
+    border-top: 1px solid var(--color-border) !important;
+    border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+}
+
+/* --- Shiny Notifications & Progress Toasts --- */
+#shiny-notification-panel .shiny-notification {
+    background-color: var(--color-bg-elevated) !important;
+    color: var(--color-text-primary) !important;
+    border: 1px solid var(--color-border) !important;
+    border-left: 4px solid var(--color-accent-primary) !important;
+    border-radius: 10px !important;
+    box-shadow: var(--shadow-lg) !important;
+    opacity: 1 !important;
+}
+
+#shiny-notification-panel .shiny-notification-message {
+    border-left-color: var(--color-info) !important;
+}
+
+#shiny-notification-panel .shiny-notification-warning {
+    border-left-color: var(--color-warning) !important;
+}
+
+#shiny-notification-panel .shiny-notification-error {
+    border-left-color: var(--color-danger) !important;
+}
+
+#shiny-notification-panel .shiny-notification-close {
+    color: var(--color-text-secondary) !important;
+    opacity: 0.85;
+}
+
+#shiny-notification-panel .shiny-notification-close:hover {
+    color: var(--color-text-primary) !important;
+    opacity: 1;
+}
+
+#shiny-notification-panel .progress {
+    background-color: var(--color-bg-secondary) !important;
+}
+
+#shiny-notification-panel .progress-bar {
+    background-color: var(--color-accent-primary) !important;
+}
+
+.shiny-output-error-validation {
+    color: var(--color-text-secondary);
+    padding: 8px 0;
+}
+
+/* --- Manuscript Narrative Panels --- */
 .manuscript-panel {
     margin-top: 12px;
     border: 1px solid var(--color-border);
@@ -562,12 +1241,13 @@ table.table-condensed, table.dataframe {
 
 .manuscript-panel-header {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
-    gap: 12px;
+    gap: 10px 12px;
     padding: 10px 14px;
-    background: var(--color-bg-secondary);
-    border-bottom: 1px solid var(--color-border);
+    background: var(--color-bg-subtle);
+    border-bottom: 1px solid var(--color-border-subtle);
 }
 
 .manuscript-panel-title {
@@ -594,3 +1274,64 @@ table.table-condensed, table.dataframe {
     color: var(--color-text-primary);
     font-family: Georgia, "Times New Roman", serif;
 }
+
+/* --- Unified Footer --- */
+.footer-unified {
+    margin-top: auto;
+    padding: 1.5rem 0;
+    text-align: center;
+    border-top: 1px solid var(--color-border-subtle);
+}
+
+.text-sm-footer {
+    font-size: 14px;
+    color: var(--color-text-secondary);
+    margin: 0;
+}
+
+.gradient-text-alt {
+    color: var(--color-accent-text);
+    font-weight: 700;
+}
+
+/* --- Responsive Layout (Stack Settings Above Results, Zero Page Overflow) --- */
+@media (max-width: 1024px) {
+    .content .row > .col-sm-3,
+    .content .row > .col-sm-4,
+    .content .row > .col-sm-8,
+    .content .row > .col-sm-9 {
+        width: 100%;
+        float: none;
+    }
+
+    .content .row > .col-sm-9 > .col-sm-12,
+    .content .row > .col-sm-9 > .col-sm-6 {
+        padding-left: 0;
+        padding-right: 0;
+    }
+}
+
+@media (max-width: 767px) {
+    .content {
+        padding: 12px;
+    }
+
+    .content .row > [class*="col-sm-"] {
+        width: 100%;
+        float: none;
+    }
+
+    .main-header .logo {
+        justify-content: center;
+        border-right: none;
+        border-bottom: 1px solid var(--color-header-border);
+    }
+
+    .empty-dataset-state {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}
+
+/* DT fills a zero-height parent inside spinners, spilling messages out of the box */
+.datatables.html-fill-item { height: auto !important; }

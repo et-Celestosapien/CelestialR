@@ -132,7 +132,7 @@ aeSummaryServer <- function(id, dataset, current_theme) {
         geom_bar(position = "stack") +
         scale_fill_manual(values = onco_palette, name = "Grade") +
         labs(x = NULL, y = "Number of Events", title = "Adverse Event Severity Distribution") +
-        theme_oncodash(current_theme()) +
+        theme_celestial(current_theme()) +
         theme(axis.text.x = element_text(angle = 45, hjust = 1))
     })
 
@@ -166,7 +166,7 @@ aeSummaryServer <- function(id, dataset, current_theme) {
           geom_bar(position = "stack") +
           scale_fill_manual(values = onco_palette, name = "Grade") +
           labs(x = NULL, y = "Number of Events") +
-          theme_oncodash(current_theme()) +
+          theme_celestial(current_theme()) +
           theme(axis.text.x = element_text(angle = 45, hjust = 1))
         ggsave(file, p, width = 10, height = 6)
       }

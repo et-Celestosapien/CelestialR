@@ -22,9 +22,10 @@ ms_median_clause <- function(median, lower = NA, upper = NA, time_unit = "months
 
 #' One Cox coefficient row → manuscript sentence
 cox_coef_sentence <- function(term, hr, lower, upper, p, direction = NULL) {
-  assoc <- if (!is.na(p) && p < 0.05) {
+  p_num <- if (length(p) == 1L) suppressWarnings(as.numeric(p)) else NA_real_
+  assoc <- if (!is.na(p_num) && p_num < 0.05) {
     "was significantly associated with"
-  } else if (!is.na(p)) {
+  } else if (!is.na(p_num)) {
     "was not significantly associated with"
   } else {
     "was associated with"
@@ -32,7 +33,7 @@ cox_coef_sentence <- function(term, hr, lower, upper, p, direction = NULL) {
   dir_txt <- if (!is.null(direction) && nzchar(direction)) paste0(" ", direction) else ""
   sprintf(
     "%s %s the hazard of the outcome%s (HR = %s, 95%% CI [%s, %s], %s).",
-    term, assoc, dir_txt, fmt_num(hr, 2), fmt_num(lower, 2), fmt_num(upper, 2), apa_p(p)
+    term, assoc, dir_txt, fmt_num(hr, 2), fmt_num(lower, 2), fmt_num(upper, 2), apa_p(p_num)
   )
 }
 
@@ -44,11 +45,11 @@ cox_fit_manuscript <- function(fit, intro = NULL) {
     error = function(e) NULL
   )
   if (is.null(td) || nrow(td) == 0) return("")
-  lines <- apply(td, 1, function(row) {
+  lines <- vapply(seq_len(nrow(td)), function(i) {
     cox_coef_sentence(
-      row[["term"]], row[["estimate"]], row[["conf.low"]], row[["conf.high"]], row[["p.value"]]
+      td$term[i], td$estimate[i], td$conf.low[i], td$conf.high[i], td$p.value[i]
     )
-  })
+  }, character(1))
   ms_paragraphs(intro, paste(lines, collapse = " "))
 }
 
@@ -65,7 +66,7 @@ km_manuscript <- function(fit, data, formula, stratified = FALSE,
     n
   ))
 
-  med <- as.data.frame(surv_median(fit))
+  med <- as.data.frame(survminer::surv_median(fit))
   if (nrow(med) > 0) {
     med_lines <- vapply(seq_len(nrow(med)), function(i) {
       strata <- if ("strata" %in% names(med) && !is.na(med$strata[i])) {
@@ -85,10 +86,10 @@ km_manuscript <- function(fit, data, formula, stratified = FALSE,
       # survival::survdiff() has no weights argument, so it cannot test a
       # weighted (PSM matched/weighted) comparison — use the weighted Cox
       # model's global Wald test instead, matching the on-plot annotation.
-      fit_w <- tryCatch(coxph(formula, data = data, weights = data$weights, robust = TRUE), error = function(e) NULL)
+      fit_w <- tryCatch(coxph(formula, data = data, weights = weights, cluster = subclass, robust = TRUE), error = function(e) NULL)
       s <- if (!is.null(fit_w)) tryCatch(summary(fit_w), error = function(e) NULL) else NULL
       if (!is.null(s) && !is.null(s$waldtest)) {
-        p_raw <- unname(s$waldtest["pvalue"])
+        p_raw <- suppressWarnings(as.numeric(unname(s$waldtest["pvalue"])))
         chisq <- unname(s$waldtest["test"])
         df_val <- unname(s$waldtest["df"])
         assoc <- if (!is.na(p_raw) && p_raw < 0.05) "differed significantly" else "did not differ significantly"
@@ -110,7 +111,7 @@ km_manuscript <- function(fit, data, formula, stratified = FALSE,
         chisq <- unname(sd$chisq)
         df_val <- length(sd$n) - 1L
         p_raw <- 1 - pchisq(chisq, df_val)
-        assoc <- if (p_raw < 0.05) {
+        assoc <- if (!is.na(p_raw) && p_raw < 0.05) {
           "differed significantly"
         } else {
           "did not differ significantly"
@@ -160,9 +161,9 @@ km_manuscript <- function(fit, data, formula, stratified = FALSE,
   }
 
   if (!is.null(pairwise) && is.data.frame(pairwise) && nrow(pairwise) > 0) {
-    pw_lines <- apply(pairwise, 1, function(row) {
-      sprintf("%s vs %s: %s", row[["Comparison"]], row[["Reference"]], apa_p(row[["P_raw"]]))
-    })
+    pw_lines <- vapply(seq_len(nrow(pairwise)), function(i) {
+      sprintf("%s vs %s: %s", pairwise$Comparison[i], pairwise$Reference[i], apa_p(pairwise$P_raw[i]))
+    }, character(1))
     parts <- c(parts, paste(
       "Pairwise log-rank comparisons:",
       paste(pw_lines, collapse = "; "),
@@ -175,7 +176,7 @@ km_manuscript <- function(fit, data, formula, stratified = FALSE,
 
 #' Pairwise log-rank table for manuscript (from pairwise_survdiff)
 km_pairwise_table <- function(formula, data) {
-  pw <- tryCatch(pairwise_survdiff(formula, data = data), error = function(e) NULL)
+  pw <- tryCatch(survminer::pairwise_survdiff(formula, data = data), error = function(e) NULL)
   if (is.null(pw)) return(NULL)
   pmat <- pw$p.value
   if (is.null(dim(pmat))) return(NULL)
@@ -184,13 +185,12 @@ km_pairwise_table <- function(formula, data) {
   cnames <- colnames(pmat)
   for (i in seq_along(rnames)) {
     for (j in seq_along(cnames)) {
-      if (i >= j) next
       p <- pmat[i, j]
       if (is.na(p)) next
       rows[[length(rows) + 1L]] <- data.frame(
         Comparison = rnames[i],
         Reference = cnames[j],
-        P_raw = p,
+        P_raw = as.numeric(p),
         stringsAsFactors = FALSE
       )
     }
@@ -262,11 +262,11 @@ ph_manuscript <- function(zph) {
   if (is.null(tbl) || nrow(tbl) == 0) return("")
 
   parts <- character(0)
+  has_df <- "df" %in% colnames(tbl)
   if ("GLOBAL" %in% rownames(tbl)) {
-    g <- tbl["GLOBAL", , drop = FALSE]
-    g_p <- g[["p"]]
-    g_chi <- g[["chisq"]]
-    g_df <- if ("df" %in% names(g)) g[["df"]] else length(rownames(tbl)) - 1L
+    g_p <- suppressWarnings(as.numeric(tbl["GLOBAL", "p"]))
+    g_chi <- suppressWarnings(as.numeric(tbl["GLOBAL", "chisq"]))
+    g_df <- if (has_df) suppressWarnings(as.numeric(tbl["GLOBAL", "df"])) else nrow(tbl) - 1L
     conclusion <- if (!is.na(g_p) && g_p < 0.05) {
       "violated, suggesting non-proportional hazards"
     } else {
@@ -281,14 +281,13 @@ ph_manuscript <- function(zph) {
   var_rows <- setdiff(rownames(tbl), "GLOBAL")
   if (length(var_rows) > 0) {
     var_lines <- vapply(var_rows, function(v) {
-      row <- tbl[v, , drop = FALSE]
-      v_p <- row[["p"]]
-      v_chi <- row[["chisq"]]
-      v_rho <- row[["rho"]]
+      v_p <- suppressWarnings(as.numeric(tbl[v, "p"]))
+      v_chi <- suppressWarnings(as.numeric(tbl[v, "chisq"]))
+      v_df <- if (has_df) suppressWarnings(as.numeric(tbl[v, "df"])) else 1
       viol <- if (!is.na(v_p) && v_p < 0.05) "suggested violation" else "did not suggest violation"
       sprintf(
-        "For %s, the Schoenfeld residuals test %s (ρ = %s, χ²(1) = %s, %s).",
-        v, viol, fmt_num(v_rho, 3), fmt_num(v_chi, 2), apa_p(v_p)
+        "For %s, the Schoenfeld residuals test %s (χ²(%s) = %s, %s).",
+        v, viol, fmt_num(v_df, 0), fmt_num(v_chi, 2), apa_p(v_p)
       )
     }, character(1))
     parts <- c(parts, paste(var_lines, collapse = " "))
@@ -320,9 +319,9 @@ competing_risks_manuscript <- function(cr_data, cum_inc = NULL, group_var = "Non
       p_col <- intersect(c("p.value", "p", "p_value"), names(gray))[1]
       stat_col <- intersect(c("statistic", "stat", "chi2"), names(gray))[1]
       df_col <- intersect(c("df", "parameter"), names(gray))[1]
-      p_raw <- if (!is.null(p_col)) gray[[p_col]][1] else NA
-      stat_val <- if (!is.null(stat_col)) gray[[stat_col]][1] else NA
-      df_val <- if (!is.null(df_col)) gray[[df_col]][1] else NA
+      p_raw <- if (!is.null(p_col)) suppressWarnings(as.numeric(gray[[p_col]][1])) else NA_real_
+      stat_val <- if (!is.null(stat_col)) suppressWarnings(as.numeric(gray[[stat_col]][1])) else NA_real_
+      df_val <- if (!is.null(df_col)) suppressWarnings(as.numeric(gray[[df_col]][1])) else NA_real_
       assoc <- if (!is.na(p_raw) && p_raw < 0.05) {
         "differed significantly"
       } else {
@@ -343,13 +342,18 @@ competing_risks_manuscript <- function(cr_data, cum_inc = NULL, group_var = "Non
     error = function(e) NULL
   )
   if (!is.null(ci_obj)) {
-    s <- tryCatch(summary(ci_obj, times = times), error = function(e) NULL)
-    if (!is.null(s) && length(s$time) > 0) {
-      cif_lines <- sprintf(
-        "at %s %s: CIF = %s (95%% CI %s–%s)",
-        fmt_num(s$time, 0), time_unit,
-        fmt_num(s$est, 3), fmt_num(s$lower, 3), fmt_num(s$upper, 3)
-      )
+    td <- tryCatch(tidycmprsk::tidy(ci_obj, times = times), error = function(e) NULL)
+    if (!is.null(td) && "outcome" %in% names(td)) {
+      td <- td[as.character(td$outcome) == "1", , drop = FALSE]
+    }
+    if (!is.null(td) && nrow(td) > 0) {
+      cif_lines <- vapply(seq_len(nrow(td)), function(i) {
+        sprintf(
+          "at %s %s: CIF = %s (95%% CI %s–%s)",
+          fmt_num(td$time[i], 0), time_unit,
+          fmt_num(td$estimate[i], 3), fmt_num(td$conf.low[i], 3), fmt_num(td$conf.high[i], 3)
+        )
+      }, character(1))
       parts <- c(parts, paste(
         "Overall cumulative incidence of the event of interest was",
         paste(cif_lines, collapse = "; "),
@@ -362,14 +366,14 @@ competing_risks_manuscript <- function(cr_data, cum_inc = NULL, group_var = "Non
     td <- tryCatch(broom::tidy(fg_fit, exponentiate = TRUE, conf.int = TRUE),
                    error = function(e) NULL)
     if (!is.null(td) && nrow(td) > 0) {
-      fg_lines <- apply(td, 1, function(row) {
+      fg_lines <- vapply(seq_len(nrow(td)), function(i) {
         sprintf(
           "%s (sHR = %s, 95%% CI [%s, %s], %s)",
-          row[["term"]], fmt_num(row[["estimate"]], 2),
-          fmt_num(row[["conf.low"]], 2), fmt_num(row[["conf.high"]], 2),
-          apa_p(row[["p.value"]])
+          td$term[i], fmt_num(td$estimate[i], 2),
+          fmt_num(td$conf.low[i], 2), fmt_num(td$conf.high[i], 2),
+          apa_p(td$p.value[i])
         )
-      })
+      }, character(1))
       parts <- c(parts, paste(
         "In the Fine–Gray subdistribution hazard model, covariates were associated with the event of interest as follows:",
         paste(fg_lines, collapse = "; "),
@@ -399,7 +403,7 @@ landmark_manuscript <- function(lm_data, strata_var = "None", cox_fit = NULL,
       chisq <- unname(sd$chisq)
       df_val <- length(sd$n) - 1L
       p_raw <- 1 - pchisq(chisq, df_val)
-      assoc <- if (p_raw < 0.05) "differed significantly" else "did not differ significantly"
+      assoc <- if (!is.na(p_raw) && p_raw < 0.05) "differed significantly" else "did not differ significantly"
       parts <- c(parts, sprintf(
         "From the landmark onward, survival %s across %s (log-rank χ²(%s) = %s, %s).",
         assoc, strata_var, fmt_num(df_val, 0), fmt_num(chisq, 2), apa_p(p_raw)
@@ -442,7 +446,8 @@ rmst_manuscript <- function(result, grp_levels, tau, time_unit = "months") {
 
   diff <- result$unadjusted.result[1, ]
   ratio <- result$unadjusted.result[2, ]
-  diff_sig <- if (!is.na(diff[4]) && diff[4] < 0.05) {
+  diff_p <- suppressWarnings(as.numeric(diff[4]))
+  diff_sig <- if (!is.na(diff_p) && diff_p < 0.05) {
     "statistically significant"
   } else {
     "not statistically significant"
@@ -452,7 +457,7 @@ rmst_manuscript <- function(result, grp_levels, tau, time_unit = "months") {
     grp_levels[2], grp_levels[1],
     fmt_num(diff[1], 2), time_unit,
     fmt_num(diff[2], 2), fmt_num(diff[3], 2),
-    apa_p(diff[4]), diff_sig
+    apa_p(diff_p), diff_sig
   ))
   parts <- c(parts, sprintf(
     "The RMST ratio was %s (95%% CI %s–%s; %s).",
@@ -471,7 +476,8 @@ subgroup_manuscript <- function(results_df, treatment_var = NULL) {
   overall <- results_df[results_df$Subgroup == "Overall", , drop = FALSE]
   if (nrow(overall) > 0) {
     row <- overall[1, , drop = FALSE]
-    sig <- if (!is.na(row$p_value) && row$p_value < 0.05) {
+    p_val <- suppressWarnings(as.numeric(row$p_value))
+    sig <- if (!is.na(p_val) && p_val < 0.05) {
       "significant"
     } else {
       "not significant"
@@ -479,7 +485,7 @@ subgroup_manuscript <- function(results_df, treatment_var = NULL) {
     parts <- c(parts, sprintf(
       "Overall, %s was associated with outcome hazard (HR = %s, 95%% CI [%s, %s], %s; N = %d, events = %d), a %s effect.",
       trt, fmt_num(row$HR, 2), fmt_num(row$Lower, 2), fmt_num(row$Upper, 2),
-      apa_p(row$p_value), row$N, row$Events, sig
+      apa_p(p_val), as.integer(row$N), as.integer(row$Events), sig
     ))
   }
 
@@ -488,18 +494,18 @@ subgroup_manuscript <- function(results_df, treatment_var = NULL) {
     sg_lines <- character(0)
     for (sg in sg_vars) {
       sub <- results_df[results_df$Subgroup == sg, , drop = FALSE]
-      int_p <- sub$Interaction_p[1]
+      int_p <- suppressWarnings(as.numeric(sub$Interaction_p[1]))
       int_txt <- if (!is.na(int_p)) {
         sprintf(" (interaction %s)", apa_p(int_p))
       } else ""
-      lvl_lines <- apply(sub, 1, function(row) {
+      lvl_lines <- vapply(seq_len(nrow(sub)), function(i) {
         sprintf(
           "%s: HR = %s (95%% CI %s–%s), %s, N = %d",
-          row[["Level"]], fmt_num(row[["HR"]], 2),
-          fmt_num(row[["Lower"]], 2), fmt_num(row[["Upper"]], 2),
-          apa_p(row[["p_value"]]), row[["N"]]
+          sub$Level[i], fmt_num(sub$HR[i], 2),
+          fmt_num(sub$Lower[i], 2), fmt_num(sub$Upper[i], 2),
+          apa_p(sub$p_value[i]), as.integer(sub$N[i])
         )
-      })
+      }, character(1))
       sg_lines <- c(sg_lines, sprintf("For %s%s, %s.", sg, int_txt, paste(lvl_lines, collapse = "; ")))
     }
     parts <- c(parts, paste(sg_lines, collapse = " "))

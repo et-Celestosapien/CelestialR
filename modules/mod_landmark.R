@@ -5,7 +5,6 @@
 library(shiny)
 library(shinydashboard)
 library(survival)
-library(survminer)
 library(gt)
 
 landmarkUI <- function(id) {
@@ -85,13 +84,14 @@ landmarkServer <- function(id, dataset, current_theme) {
     lm_data <- reactive({
       req(dataset(), input$time_var, input$event_var, input$event_target, input$landmark_time)
       df <- as.data.frame(dataset())
-      df$time <- as.numeric(df[[input$time_var]])
+      df$time <- suppressWarnings(as.numeric(df[[input$time_var]]))
       df$event <- ifelse(df[[input$event_var]] == input$event_target, 1, 0)
+      df <- df[!is.na(df$time) & !is.na(df$event), , drop = FALSE]
 
       lm_time <- input$landmark_time
       n_total <- nrow(df)
 
-      df_lm <- df[df$time > lm_time | (df$time >= lm_time & df$event == 0), ]
+      df_lm <- df[df$time > lm_time | (df$time >= lm_time & df$event == 0), , drop = FALSE]
       df_lm$time_from_lm <- df_lm$time - lm_time
 
       n_excluded <- n_total - nrow(df_lm)
@@ -115,6 +115,7 @@ landmarkServer <- function(id, dataset, current_theme) {
     # --- Plotting ---
     lm_plot_obj <- reactive({
       req(lm_data())
+      require_packages_ui("survminer")
       df <- lm_data()$data
       form <- if (input$strata_var == "None") {
         as.formula("Surv(time_from_lm, event) ~ 1")
@@ -123,7 +124,7 @@ landmarkServer <- function(id, dataset, current_theme) {
       }
       fit <- surv_fit(form, data = df)
       ggsurvplot(fit, data = df, pval = TRUE, palette = onco_palette,
-                 ggtheme = theme_oncodash(current_theme()))
+                 ggtheme = theme_celestial(current_theme()))
     })
 
     output$landmark_km <- renderPlot({
@@ -144,6 +145,7 @@ landmarkServer <- function(id, dataset, current_theme) {
 
     lm_km_fit <- reactive({
       req(lm_data())
+      require_packages_ui("survminer")
       df <- lm_data()$data
       form <- if (input$strata_var == "None") {
         as.formula("Surv(time_from_lm, event) ~ 1")

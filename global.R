@@ -1,5 +1,5 @@
 # ============================================================================
-# OncoDash R — Global Configuration & Dependency Engine
+# Celestial R — Global Configuration & Dependency Engine
 # ============================================================================
 # This file is sourced once on app startup. It handles:
 #   1. Robust dependency management with per-package tryCatch
@@ -7,11 +7,13 @@
 #   3. Global theme constants and color palettes
 # ============================================================================
 
+options(shiny.maxRequestSize = 200 * 1024^2)
+
 # ---------------------------
-# 1. Dependency Engine (tiered; no auto-install in production)
+# 1. Dependency Engine (core at startup; analysis packages on demand)
 # ---------------------------
-app_root <- if (exists("ONCODASH_APP_ROOT", envir = .GlobalEnv)) {
-  get("ONCODASH_APP_ROOT", envir = .GlobalEnv)
+app_root <- if (exists("CELESTIAL_APP_ROOT", envir = .GlobalEnv)) {
+  get("CELESTIAL_APP_ROOT", envir = .GlobalEnv)
 } else if (file.exists("global.R")) {
   normalizePath(getwd(), winslash = "/", mustWork = FALSE)
 } else {
@@ -25,16 +27,13 @@ if (dir.exists(r_dir)) {
   }
 }
 
-ONCODASH_LOAD <- load_oncodash_packages(
-  tiers = c("critical", "clinical"),
-  allow_install = oncodash_allow_install()
+CELESTIAL_LOAD <- load_celestial_packages(
+  pkgs = CELESTIAL_PACKAGES$core,
+  allow_install = celestial_allow_install()
 )
-ONCODASH_TIERS <- tier_status(ONCODASH_LOAD)
-required_packages <- unique(c(
-  ONCODASH_PACKAGES$critical,
-  ONCODASH_PACKAGES$clinical
-))
-unavailable_packages <- ONCODASH_LOAD$missing
+CELESTIAL_CORE <- core_status(CELESTIAL_LOAD)
+required_packages <- CELESTIAL_PACKAGES$core
+unavailable_packages <- CELESTIAL_LOAD$missing
 
 # ---------------------------
 # 2. Global Theme Constants & Dynamic Engine
@@ -61,7 +60,7 @@ THEME_PALETTES <- list(
 )
 
 # Oncology-specific semantic colors
-ONCODASH_COLORS <- list(
+CELESTIAL_COLORS <- list(
   primary = "#6366f1",
   success = "#10b981",
   warning = "#f59e0b",
@@ -70,7 +69,7 @@ ONCODASH_COLORS <- list(
 )
 
 #' Unified Analysis Controls
-#' Provides Run, Reset, and Abort buttons for a consistent UX
+#' Provides Run and Reset buttons for a consistent UX
 analysis_controls <- function(ns) {
   tagList(
     hr(),
@@ -79,14 +78,9 @@ analysis_controls <- function(ns) {
       style = "display: flex; flex-direction: column; gap: 10px;",
       actionButton(ns("run_analysis"), "Run Analysis", 
                    class = "btn-success btn-block", icon = icon("play")),
-      fluidRow(
-        column(6, actionButton(ns("reset_module"), "Reset", 
-                               class = "btn-warning btn-sm btn-block", 
-                               icon = icon("undo"))),
-        column(6, actionButton(ns("abort_analysis"), "Abort", 
-                               class = "btn-danger btn-sm btn-block", 
-                               icon = icon("stop")))
-      )
+      actionButton(ns("reset_module"), "Reset", 
+                   class = "btn-warning btn-sm btn-block", 
+                   icon = icon("undo"))
     ),
     hr()
   )
@@ -173,7 +167,7 @@ get_theme_colors <- function(theme = "light") {
 }
 
 # ggplot2 base theme for consistent plots (theme-aware)
-theme_oncodash <- function(theme = "light", base_size = 12, show_grid = TRUE) {
+theme_celestial <- function(theme = "light", base_size = 12, show_grid = TRUE) {
   colors <- get_theme_colors(theme)
   
   theme_minimal(base_size = base_size) +
@@ -311,7 +305,7 @@ psm_toggle_ui <- function(ns, psm_store) {
 
 #' Add median survival labels to a KM plot
 add_median_labels <- function(surv_plot, fit, label_prefix = "", show_ci = FALSE) {
-  med <- surv_median(fit)
+  med <- survminer::surv_median(fit)
   med <- med[!is.na(med$median), , drop = FALSE]
   if (nrow(med) == 0) return(surv_plot)
 
@@ -327,7 +321,7 @@ add_median_labels <- function(surv_plot, fit, label_prefix = "", show_ci = FALSE
   if ("strata" %in% colnames(med)) {
     med$strata <- gsub(".*=", "", med$strata)
     surv_plot$plot <- surv_plot$plot +
-      geom_text_repel(
+      ggrepel::geom_text_repel(
         data = med, aes(x = median, y = 0.5, label = label, color = strata),
         inherit.aes = FALSE, show.legend = FALSE, nudge_y = 0.22,
         direction = "both", min.segment.length = 0, segment.linetype = "dotted",
@@ -336,7 +330,7 @@ add_median_labels <- function(surv_plot, fit, label_prefix = "", show_ci = FALSE
       )
   } else {
     surv_plot$plot <- surv_plot$plot +
-      geom_text_repel(
+      ggrepel::geom_text_repel(
         data = med, aes(x = median, y = 0.5, label = label),
         inherit.aes = FALSE, color = "black", nudge_y = 0.22,
         direction = "both", min.segment.length = 0, segment.color = "black",
@@ -428,7 +422,7 @@ km_risk_table_data <- function(fit, time_breaks, table_type = "absolute") {
 #' Theme for survminer risk table (L-shaped axes, matches app theme)
 km_table_theme <- function(theme = "light", border_width = 1.2) {
   colors <- get_theme_colors(theme)
-  theme_oncodash(theme, show_grid = FALSE) +
+  theme_celestial(theme, show_grid = FALSE) +
     theme(
       axis.line.x = element_line(colour = colors$text, linewidth = border_width),
       axis.line.y = element_line(colour = colors$text, linewidth = border_width),
@@ -542,28 +536,28 @@ km_pval_coord <- function(position, x_max) {
 }
 
 #' Bold axis styling for KM survival plots
-km_style_km_axes <- function(plot, line_width = 1.2) {
+km_style_km_axes <- function(plot, line_width = 1.2, color = "black") {
   if (is.null(plot)) return(plot)
   plot +
     theme(
-      axis.line = element_line(colour = "black", linewidth = line_width),
-      axis.line.x = element_line(colour = "black", linewidth = line_width),
-      axis.line.y = element_line(colour = "black", linewidth = line_width),
-      axis.ticks = element_line(colour = "black", linewidth = line_width * 0.75),
+      axis.line = element_line(colour = color, linewidth = line_width),
+      axis.line.x = element_line(colour = color, linewidth = line_width),
+      axis.line.y = element_line(colour = color, linewidth = line_width),
+      axis.ticks = element_line(colour = color, linewidth = line_width * 0.75),
       axis.ticks.length = unit(0.15, "cm")
     )
 }
 
 
 #' Add a prominent bold p-value annotation to a KM plot
-km_add_pval_annotation <- function(plot, label, position, x_max, size = 6) {
+km_add_pval_annotation <- function(plot, label, position, x_max, size = 6, color = "black") {
   if (is.null(plot) || is.null(label) || !nzchar(label)) return(plot)
   coords <- km_pval_coord(position, x_max)
   plot +
     ggplot2::annotate(
       "text",
       x = coords[1], y = coords[2],
-      label = label, size = size,
+      label = label, size = size, colour = color,
       fontface = "bold", hjust = 0
     )
 }
@@ -649,8 +643,11 @@ custom_forest_plot <- function(fit, title_text = "Hazard Ratios", exponentiate =
     theme_void() +
     theme(plot.margin = margin(t = 10, r = 10, b = 10, l = 0))
 
+  if (!isNamespaceLoaded("patchwork")) {
+    loadNamespace("patchwork")
+  }
   final_plot <- p_left + p_mid + p_right +
-    plot_layout(widths = c(1.2, 2, 1.2)) &
+    patchwork::plot_layout(widths = c(1.2, 2, 1.2)) &
     theme(plot.background = element_rect(fill = "white", color = NA))
 
   return(final_plot)
@@ -659,10 +656,10 @@ custom_forest_plot <- function(fit, title_text = "Hazard Ratios", exponentiate =
 #' Create a styled info box for interpretation
 interpretation_box <- function(text, type = "info") {
   color <- switch(type,
-    "success" = ONCODASH_COLORS$success,
-    "warning" = ONCODASH_COLORS$warning,
-    "danger"  = ONCODASH_COLORS$danger,
-    ONCODASH_COLORS$info
+    "success" = CELESTIAL_COLORS$success,
+    "warning" = CELESTIAL_COLORS$warning,
+    "danger"  = CELESTIAL_COLORS$danger,
+    CELESTIAL_COLORS$info
   )
   icon_name <- switch(type,
     "success" = "check-circle",
@@ -737,5 +734,5 @@ grid.draw.ggsurvplot <- function(x) {
   survminer:::print.ggsurvplot(x, newpage = FALSE)
 }
 
-message("OncoDash R: Global environment loaded successfully.")
+message("Celestial R: Global environment loaded successfully.")
 

@@ -12,7 +12,9 @@ test_p_raw <- function(row) {
 
 #' Format p-value for manuscript (APA style)
 apa_p <- function(p) {
-  if (length(p) != 1 || is.na(p)) return("p = —")
+  if (length(p) != 1) return("p = —")
+  p <- suppressWarnings(as.numeric(p))
+  if (is.na(p) || !is.finite(p)) return("p = —")
   if (p < 0.001) return("p < .001")
   val <- sub("^0", "", sprintf("%.3f", p))
   paste0("p = ", val)
@@ -99,8 +101,8 @@ desc_row_manuscript <- function(row, group_var = NULL) {
 
   txt <- sprintf("%s%s (%s).", prefix, v, paste(core, collapse = ", "))
   if ("Skewness" %in% names(row)) {
-    sk <- row$Skewness
-    if (!is.na(sk) && abs(sk) >= 0.5) {
+    sk <- suppressWarnings(as.numeric(row$Skewness))
+    if (length(sk) == 1L && !is.na(sk) && is.finite(sk) && abs(sk) >= 0.5) {
       direction <- if (sk > 0) "positively" else "negatively"
       txt <- paste0(
         txt, " ",
@@ -117,9 +119,9 @@ desc_row_manuscript <- function(row, group_var = NULL) {
 #' Batch descriptives → manuscript block
 desc_batch_manuscript <- function(results_df, group_var = NULL) {
   if (is.null(results_df) || nrow(results_df) == 0) return("")
-  lines <- apply(results_df, 1, function(row) {
-    desc_row_manuscript(as.list(row), group_var)
-  })
+  lines <- vapply(seq_len(nrow(results_df)), function(i) {
+    desc_row_manuscript(as.list(results_df[i, , drop = FALSE]), group_var)
+  }, character(1))
   intro <- if (!is.null(group_var) && group_var != "None") {
     sprintf("Descriptive statistics are reported by %s.", group_var)
   } else {

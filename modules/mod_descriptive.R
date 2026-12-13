@@ -282,9 +282,9 @@ descriptiveServer <- function(id, dataset, current_theme) {
           y_lab <- if (use_valid) "Valid %" else "Percent"
           df_plot$Value <- factor(df_plot$Value, levels = df_plot$Value)
           ggplot(df_plot, aes(x = Value, y = .data[[y_col]])) +
-            geom_col(fill = ONCODASH_COLORS$primary, alpha = 0.85) +
+            geom_col(fill = CELESTIAL_COLORS$primary, alpha = 0.85) +
             labs(title = paste("Distribution:", var_name), x = "Category", y = y_lab) +
-            theme_oncodash(current_theme())
+            theme_celestial(current_theme())
         }, bg = "transparent")
         output[[paste0("pie_freq_", make.names(var_name))]] <- renderPlot({
           df_plot <- df_freq[df_freq$Value != "(Missing)", , drop = FALSE]
@@ -307,8 +307,8 @@ descriptiveServer <- function(id, dataset, current_theme) {
           filename = function() paste0("freq_bar_", var_name, ".png"),
           content = function(file) {
             p <- ggplot(df_freq, aes(x = Value, y = Frequency)) +
-              geom_col(fill = ONCODASH_COLORS$primary) + labs(title = var_name) +
-              theme_oncodash(current_theme())
+              geom_col(fill = CELESTIAL_COLORS$primary) + labs(title = var_name) +
+              theme_celestial(current_theme())
             ggsave(file, p, width = 8, height = 6, bg = "transparent")
           }
         )
@@ -405,16 +405,16 @@ descriptiveServer <- function(id, dataset, current_theme) {
     ptype <- input$desc_plot_type %||% "hist"
     p <- ggplot(plot_df, aes(x = value))
     if (ptype == "hist") {
-      p <- p + geom_histogram(fill = ONCODASH_COLORS$primary, color = "white",
+      p <- p + geom_histogram(fill = CELESTIAL_COLORS$primary, color = "white",
                               bins = 25, alpha = 0.85)
     } else if (ptype == "density") {
-      p <- p + geom_density(fill = ONCODASH_COLORS$primary, alpha = 0.5,
-                            color = ONCODASH_COLORS$primary)
+      p <- p + geom_density(fill = CELESTIAL_COLORS$primary, alpha = 0.5,
+                            color = CELESTIAL_COLORS$primary)
     } else {
       p <- p +
-        geom_histogram(aes(y = after_stat(density)), fill = ONCODASH_COLORS$primary,
+        geom_histogram(aes(y = after_stat(density)), fill = CELESTIAL_COLORS$primary,
                        color = "white", bins = 25, alpha = 0.6) +
-        geom_density(color = ONCODASH_COLORS$danger, linewidth = 1)
+        geom_density(color = CELESTIAL_COLORS$danger, linewidth = 1)
     }
 
     if (!is.null(group_col) && group_col != "None" && length(unique(plot_df$group)) > 1) {
@@ -423,7 +423,7 @@ descriptiveServer <- function(id, dataset, current_theme) {
       p <- p + facet_wrap(~ variable, scales = "free", ncol = min(3, length(vars)))
     }
     p + labs(x = NULL, y = NULL, title = "Batch distribution overview") +
-      theme_oncodash(current_theme(), show_grid = FALSE)
+      theme_celestial(current_theme(), show_grid = FALSE)
   }, bg = "transparent")
 
   output$dl_tbl_desc_main <- downloadHandler(
@@ -442,9 +442,9 @@ descriptiveServer <- function(id, dataset, current_theme) {
         data.frame(value = as.numeric(df[[v]]), variable = v, stringsAsFactors = FALSE)
       })) %>% filter(!is.na(value))
       p <- ggplot(plot_df, aes(x = value)) +
-        geom_histogram(fill = ONCODASH_COLORS$primary, bins = 25) +
+        geom_histogram(fill = CELESTIAL_COLORS$primary, bins = 25) +
         facet_wrap(~ variable, scales = "free") +
-        theme_oncodash(current_theme())
+        theme_celestial(current_theme())
       ggsave(file, p, width = 10, height = 8, bg = "transparent")
     }
   )
@@ -584,22 +584,22 @@ descriptiveServer <- function(id, dataset, current_theme) {
 
         output[[paste0("hist_explore_", make.names(var_name))]] <- renderPlot({
           p <- ggplot(data.frame(x = x_clean), aes(x = x)) +
-            geom_histogram(fill = ONCODASH_COLORS$primary, color = "white", bins = 30, alpha = 0.85)
+            geom_histogram(fill = CELESTIAL_COLORS$primary, color = "white", bins = 30, alpha = 0.85)
           if (isTRUE(input$explore_density)) {
             p <- p + geom_density(aes(y = after_stat(count)), alpha = 0.35,
-                                  fill = ONCODASH_COLORS$info, color = NA)
+                                  fill = CELESTIAL_COLORS$info, color = NA)
           }
           p + labs(title = paste("Histogram:", var_name), x = var_name, y = "Count") +
-            theme_oncodash(current_theme())
+            theme_celestial(current_theme())
         }, bg = "transparent")
 
         output[[paste0("qq_explore_", make.names(var_name))]] <- renderPlot({
           req(input$explore_qq)
           ggplot(data.frame(x = x_clean), aes(sample = x)) +
-            stat_qq(color = ONCODASH_COLORS$primary) +
-            stat_qq_line(color = ONCODASH_COLORS$danger) +
+            stat_qq(color = CELESTIAL_COLORS$primary) +
+            stat_qq_line(color = CELESTIAL_COLORS$danger) +
             labs(title = paste("Q-Q Plot:", var_name)) +
-            theme_oncodash(current_theme())
+            theme_celestial(current_theme())
         }, bg = "transparent")
 
         output[[paste0("box_explore_", make.names(var_name))]] <- renderPlot({
@@ -613,19 +613,19 @@ descriptiveServer <- function(id, dataset, current_theme) {
             p <- ggplot(plot_df, aes(x = group, y = x, fill = group))
             if (isTRUE(input$explore_violin)) {
               p <- p + geom_violin(alpha = 0.6, color = NA) +
-                geom_boxplot(width = 0.15, alpha = 0.8, outlier.color = ONCODASH_COLORS$danger)
+                geom_boxplot(width = 0.15, alpha = 0.8, outlier.color = CELESTIAL_COLORS$danger)
             } else {
-              p <- p + geom_boxplot(alpha = 0.7, outlier.color = ONCODASH_COLORS$danger)
+              p <- p + geom_boxplot(alpha = 0.7, outlier.color = CELESTIAL_COLORS$danger)
             }
             p + labs(title = paste("By group:", var_name), x = grp, y = var_name) +
-              theme_oncodash(current_theme()) + theme(legend.position = "none")
+              theme_celestial(current_theme()) + theme(legend.position = "none")
           } else {
             ggplot(data.frame(x = x_clean), aes(x = x, y = 1)) +
-              geom_boxplot(fill = ONCODASH_COLORS$primary, alpha = 0.5,
-                           color = ONCODASH_COLORS$primary,
-                           outlier.color = ONCODASH_COLORS$danger) +
+              geom_boxplot(fill = CELESTIAL_COLORS$primary, alpha = 0.5,
+                           color = CELESTIAL_COLORS$primary,
+                           outlier.color = CELESTIAL_COLORS$danger) +
               labs(title = paste("Box Plot:", var_name), x = var_name, y = "") +
-              theme_oncodash(current_theme()) +
+              theme_celestial(current_theme()) +
               theme(axis.text.y = element_blank(), axis.ticks.y = element_blank())
           }
         }, bg = "transparent")
@@ -645,7 +645,11 @@ descriptiveServer <- function(id, dataset, current_theme) {
 
           output[[paste0("norm_interpret_", make.names(var_name))]] <- renderUI({
             req(dat$normality)
-            p_vals <- suppressWarnings(as.numeric(dat$normality$P))
+            p_vals <- if ("P_raw" %in% names(dat$normality)) {
+              suppressWarnings(as.numeric(dat$normality$P_raw))
+            } else {
+              suppressWarnings(as.numeric(dat$normality$P))
+            }
             p_vals <- p_vals[!is.na(p_vals)]
             if (length(p_vals) == 0) return(NULL)
             normal_votes <- sum(p_vals > 0.05, na.rm = TRUE)
@@ -677,8 +681,8 @@ descriptiveServer <- function(id, dataset, current_theme) {
           filename = function() paste0("hist_", var_name, ".png"),
           content = function(file) {
             p <- ggplot(data.frame(x = x_clean), aes(x = x)) +
-              geom_histogram(fill = ONCODASH_COLORS$primary, color = "white") +
-              labs(title = var_name) + theme_oncodash(current_theme())
+              geom_histogram(fill = CELESTIAL_COLORS$primary, color = "white") +
+              labs(title = var_name) + theme_celestial(current_theme())
             ggsave(file, p, width = 8, height = 6, bg = "transparent")
           }
         )
@@ -687,7 +691,7 @@ descriptiveServer <- function(id, dataset, current_theme) {
           content = function(file) {
             p <- ggplot(data.frame(x = x_clean), aes(sample = x)) +
               stat_qq() + stat_qq_line() + labs(title = var_name) +
-              theme_oncodash(current_theme())
+              theme_celestial(current_theme())
             ggsave(file, p, width = 8, height = 6, bg = "transparent")
           }
         )
@@ -695,8 +699,8 @@ descriptiveServer <- function(id, dataset, current_theme) {
           filename = function() paste0("box_", var_name, ".png"),
           content = function(file) {
             p <- ggplot(data.frame(x = x_clean, y = 1), aes(x = x, y = y)) +
-              geom_boxplot(fill = ONCODASH_COLORS$primary) +
-              labs(title = var_name) + theme_oncodash(current_theme())
+              geom_boxplot(fill = CELESTIAL_COLORS$primary) +
+              labs(title = var_name) + theme_celestial(current_theme())
             ggsave(file, p, width = 8, height = 6, bg = "transparent")
           }
         )

@@ -42,7 +42,7 @@ responseUI <- function(id) {
             title = "Waterfall Plot", status = "primary", width = 12,
             plot_controls(ns, "wf", "Waterfall"),
             withSpinner(plotOutput(ns("waterfall_plot"), height = "500px"),
-                        type = 6, color = ONCODASH_COLORS$primary)
+                        type = 6, color = CELESTIAL_COLORS$primary)
           )
         ),
         conditionalPanel(
@@ -51,7 +51,7 @@ responseUI <- function(id) {
             title = "Spider Plot", status = "primary", width = 12,
             plot_controls(ns, "sp", "Spider"),
             withSpinner(plotOutput(ns("spider_plot"), height = "500px"),
-                        type = 6, color = ONCODASH_COLORS$primary)
+                        type = 6, color = CELESTIAL_COLORS$primary)
           )
         ),
         conditionalPanel(
@@ -60,7 +60,7 @@ responseUI <- function(id) {
             title = "Swimmer Plot", status = "primary", width = 12,
             plot_controls(ns, "sw", "Swimmer"),
             withSpinner(plotOutput(ns("swimmer_plot"), height = "600px"),
-                        type = 6, color = ONCODASH_COLORS$primary)
+                        type = 6, color = CELESTIAL_COLORS$primary)
           )
         )
       )
@@ -144,15 +144,15 @@ responseServer <- function(id, dataset, current_theme) {
       if (!is.null(input$wf_response) && input$wf_response != "None") {
         resp <- as.character(df[[input$wf_response]])
         fill_vals <- recist_colors[resp]
-        fill_vals[is.na(fill_vals)] <- ONCODASH_COLORS$primary
+        fill_vals[is.na(fill_vals)] <- CELESTIAL_COLORS$primary
         p <- p + geom_col(aes(fill = .data[[input$wf_response]])) +
-          scale_fill_manual(values = recist_colors, na.value = ONCODASH_COLORS$primary)
+          scale_fill_manual(values = recist_colors, na.value = CELESTIAL_COLORS$primary)
       } else {
-        p <- p + geom_col(fill = ONCODASH_COLORS$primary)
+        p <- p + geom_col(fill = CELESTIAL_COLORS$primary)
       }
 
       p <- p + labs(title = "Waterfall Plot", y = "% Change", x = "Patient") +
-        theme_oncodash(current_theme())
+        theme_celestial(current_theme())
 
       if (isTRUE(input$wf_recist_lines)) {
         p <- p + geom_hline(yintercept = c(20, -30), linetype = "dashed", color = "red")
@@ -175,11 +175,11 @@ responseServer <- function(id, dataset, current_theme) {
         p <- p + geom_line(aes(color = .data[[input$sp_color]]), alpha = 0.7) +
           geom_point(aes(color = .data[[input$sp_color]]))
       } else {
-        p <- p + geom_line(color = ONCODASH_COLORS$primary, alpha = 0.6) +
-          geom_point(color = ONCODASH_COLORS$primary)
+        p <- p + geom_line(color = CELESTIAL_COLORS$primary, alpha = 0.6) +
+          geom_point(color = CELESTIAL_COLORS$primary)
       }
       p + labs(title = "Spider Plot", x = "Time", y = "% Change") +
-        theme_oncodash(current_theme())
+        theme_celestial(current_theme())
     }) %>% bindEvent(input$run_analysis)
 
     output$spider_plot <- renderPlot({
@@ -197,11 +197,11 @@ responseServer <- function(id, dataset, current_theme) {
         p <- p + geom_col(aes(fill = .data[[input$sw_color]]), width = 0.7) +
           scale_fill_manual(values = onco_palette)
       } else {
-        p <- p + geom_col(fill = ONCODASH_COLORS$primary, width = 0.7)
+        p <- p + geom_col(fill = CELESTIAL_COLORS$primary, width = 0.7)
       }
       p + coord_flip() +
         labs(title = "Swimmer Plot", x = "Patient", y = "Time on Study") +
-        theme_oncodash(current_theme())
+        theme_celestial(current_theme())
     }) %>% bindEvent(input$run_analysis)
 
     output$swimmer_plot <- renderPlot({

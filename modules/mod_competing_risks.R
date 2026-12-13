@@ -5,8 +5,6 @@
 library(shiny)
 library(shinydashboard)
 library(survival)
-library(tidycmprsk)
-library(ggsurvfit)
 library(gt)
 
 competingRisksUI <- function(id) {
@@ -130,18 +128,20 @@ competingRisksServer <- function(id, dataset, current_theme) {
     cr_data <- reactive({
       req(dataset(), input$time_var, input$event_var, input$event_interest)
       df <- as.data.frame(dataset())
-      df$time <- as.numeric(df[[input$time_var]])
-      df$event_status <- 0
-      df$event_status[df[[input$event_var]] == input$event_interest] <- 1
+      df$time <- suppressWarnings(as.numeric(df[[input$time_var]]))
+      ev <- df[[input$event_var]]
+      df$event_status <- ifelse(is.na(ev), NA_real_, 0)
+      df$event_status[!is.na(ev) & ev == input$event_interest] <- 1
       if (!is.null(input$event_competing)) {
-        df$event_status[df[[input$event_var]] %in% input$event_competing] <- 2
+        df$event_status[!is.na(ev) & ev %in% input$event_competing] <- 2
       }
-      df[!is.na(df$time) & !is.na(df$event_status), ]
+      df[!is.na(df$time) & !is.na(df$event_status), , drop = FALSE]
     }) %>% bindEvent(input$run_analysis)
 
     # --- Analysis ---
     cum_inc <- reactive({
       req(cr_data())
+      require_packages_ui("tidycmprsk")
       df <- cr_data()
       form <- if (input$group_var == "None") {
         Surv(time, as.factor(event_status)) ~ 1
@@ -153,8 +153,9 @@ competingRisksServer <- function(id, dataset, current_theme) {
 
     output$cif_plot <- renderPlot({
       req(cum_inc())
+      require_packages_ui(c("tidycmprsk", "ggsurvfit"))
       cum_inc() %>% ggsurvfit::ggcuminc() + labs(title = "Cumulative Incidence") +
-        theme_oncodash(current_theme())
+        theme_celestial(current_theme())
     })
 
     output$gray_test <- render_gt({
@@ -167,27 +168,35 @@ competingRisksServer <- function(id, dataset, current_theme) {
       })
     })
 
-    output$cif_timepoints <- render_gt({
+    cif_timepoints_df <- reactive({
       req(cr_data())
+      require_packages_ui("tidycmprsk")
       df <- cr_data()
       times <- c(12, 24, 36, 60)
       ci <- tryCatch({
         tidycmprsk::cuminc(Surv(time, as.factor(event_status)) ~ 1, data = df)
       }, error = function(e) NULL)
       validate(need(!is.null(ci), "Could not compute cumulative incidence."))
-      tbl <- tryCatch({
-        s <- summary(ci, times = times)
+      tryCatch({
+        td <- tidycmprsk::tidy(ci, times = times)
+        if ("outcome" %in% names(td)) {
+          td <- td[as.character(td$outcome) == "1", , drop = FALSE]
+        }
         data.frame(
-          Time = s$time,
-          CIF = round(s$est, 3),
-          Lower = round(s$lower, 3),
-          Upper = round(s$upper, 3),
+          Time = td$time,
+          CIF = round(td$estimate, 3),
+          Lower = round(td$conf.low, 3),
+          Upper = round(td$conf.high, 3),
           stringsAsFactors = FALSE
         )
       }, error = function(e) {
         data.frame(Time = times, CIF = NA, Lower = NA, Upper = NA)
       })
-      tbl %>% gt() %>% tab_header(title = "CIF at Timepoints")
+    })
+
+    output$cif_timepoints <- render_gt({
+      req(cif_timepoints_df())
+      cif_timepoints_df() %>% gt() %>% tab_header(title = "CIF at Timepoints")
     })
 
     output$event_summary <- render_gt({
@@ -202,6 +211,7 @@ competingRisksServer <- function(id, dataset, current_theme) {
 
     output$fg_table <- render_gt({
       req(cr_data(), input$fg_vars)
+      require_packages_ui("tidycmprsk")
       validate(need(length(input$fg_vars) > 0, "Select covariates for Fine-Gray model."))
       df <- cr_data()
       form <- safe_formula("Surv(time, event_status == 1)", input$fg_vars)
@@ -231,11 +241,8 @@ competingRisksServer <- function(id, dataset, current_theme) {
     output$dl_tbl_cif_time <- downloadHandler(
       filename = function() "cif_timepoints.csv",
       content = function(file) {
-        req(cr_data())
-        df <- cr_data()
-        ci <- tidycmprsk::cuminc(Surv(time, as.factor(event_status)) ~ 1, data = df)
-        s <- summary(ci, times = c(12, 24, 36, 60))
-        write.csv(data.frame(Time = s$time, CIF = s$est, Lower = s$lower, Upper = s$upper), file)
+        req(cif_timepoints_df())
+        write.csv(cif_timepoints_df(), file, row.names = FALSE)
       }
     )
 
@@ -250,7 +257,7 @@ competingRisksServer <- function(id, dataset, current_theme) {
     output$dl_tbl_fg_model <- downloadHandler(
       filename = function() "fine_gray.csv",
       content = function(file) {
-        req(cr_data(), input$fg_vars)
+        req(cr_data(), input$fg_vars, pkg_available("tidycmprsk"))
         df <- cr_data()
         form <- safe_formula("Surv(time, event_status == 1)", input$fg_vars)
         fit <- tidycmprsk::crr(form, data = df)
@@ -262,7 +269,8 @@ competingRisksServer <- function(id, dataset, current_theme) {
     output$dl_plt_cif_main <- downloadHandler(
       filename = function() "cif_plot.png",
       content = function(file) {
-        p <- cum_inc() %>% ggsurvfit::ggcuminc() + theme_oncodash(current_theme())
+        req(pkg_available("ggsurvfit"))
+        p <- cum_inc() %>% ggsurvfit::ggcuminc() + theme_celestial(current_theme())
         ggsave(file, p, width = 10, height = 8)
       }
     )
@@ -274,7 +282,7 @@ competingRisksServer <- function(id, dataset, current_theme) {
 
     fg_fit <- reactive({
       if (length(input$fg_vars %||% character(0)) == 0) return(NULL)
-      req(cr_data(), input$fg_vars)
+      req(cr_data(), input$fg_vars, pkg_available("tidycmprsk"))
       df <- cr_data()
       form <- safe_formula("Surv(time, event_status == 1)", input$fg_vars)
       tryCatch(tidycmprsk::crr(form, data = df), error = function(e) NULL)

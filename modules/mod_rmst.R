@@ -16,7 +16,7 @@ rmstUI <- function(id) {
         helpText("RMST is the area under the KM curve up to \u03C4."),
         hr(),
         tags$div(
-          style = "background-color: #f0fdf4; padding:10px; border-radius:6px; border-left:3px solid #10b981;",
+          style = "background-color: rgba(16, 185, 129, 0.12); padding:10px; border-radius:6px; border-left:3px solid #10b981;",
           tags$b("Advantage:"), " RMST does NOT require the proportional hazards assumption. ",
           "Use when PH is violated."
         ),
@@ -82,7 +82,8 @@ rmstServer <- function(id, dataset, current_theme) {
     })
 
     rmst_result <- reactive({
-      req(rmst_data(), pkg_available("survRM2"), input$tau)
+      req(rmst_data(), input$tau)
+      require_packages_ui("survRM2")
       df <- rmst_data()
       grp_levels <- levels(df$group)
       validate(need(length(grp_levels) == 2, "RMST comparison requires exactly 2 groups."))
@@ -172,6 +173,7 @@ rmstServer <- function(id, dataset, current_theme) {
     # RMST plot (KM with shaded area)
     output$rmst_plot <- renderPlot({
       req(rmst_data(), input$tau)
+      require_packages_ui("survminer")
       df <- rmst_data()
       fit <- surv_fit(Surv(time, event) ~ group, data = df)
 
@@ -181,7 +183,7 @@ rmstServer <- function(id, dataset, current_theme) {
                       xlab = "Time (months)", ylab = "Survival Probability",
                       legend.title = input$group_var,
                       xlim = c(0, input$tau),
-                      ggtheme = theme_oncodash())
+                      ggtheme = theme_celestial(current_theme()))
 
       # Add vertical line at tau
       p$plot <- p$plot +

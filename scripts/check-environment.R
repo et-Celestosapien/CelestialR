@@ -8,13 +8,11 @@ if (!file.exists("renv/activate.R")) {
 }
 
 source("renv/activate.R")
+source(file.path("R", "dependencies.R"), local = FALSE)
 
-critical <- c(
-  "shiny", "shinydashboard", "shinycssloaders", "shinyWidgets",
-  "shinyjs", "DT", "dplyr", "tidyr", "ggplot2", "survival", "broom"
-)
+core <- CELESTIAL_PACKAGES$core
 
-missing <- critical[!vapply(critical, requireNamespace, logical(1), quietly = TRUE)]
+missing <- core[!vapply(core, requireNamespace, logical(1), quietly = TRUE)]
 if (length(missing) == 0) {
   quit(save = "no", status = 0)
 }

@@ -6,7 +6,6 @@ library(shiny)
 library(shinydashboard)
 library(survival)
 library(gt)
-library(gtsummary)
 library(dplyr)
 
 coxUI <- function(id) {
@@ -152,11 +151,11 @@ coxServer <- function(id, dataset, current_theme, psm_store = NULL) {
       req(cox_df(), input$multi_vars)
       df <- cox_df()
       wcol <- attr(df, "psm_weights_col")
-      cols <- c("time", "event", input$multi_vars, if (!is.null(wcol)) wcol)
+      cols <- c("time", "event", input$multi_vars, if (!is.null(wcol)) c(wcol, "subclass"))
       df_sub <- df %>% select(all_of(cols)) %>% na.omit()
       form <- safe_formula("Surv(time, event)", input$multi_vars)
       tryCatch({
-        if (!is.null(wcol)) coxph(form, data = df_sub, weights = df_sub[[wcol]], robust = TRUE)
+        if (!is.null(wcol)) coxph(form, data = df_sub, weights = df_sub[[wcol]], cluster = subclass, robust = TRUE)
         else coxph(form, data = df_sub)
       }, error = function(e) {
         showNotification(paste("Multivariate Cox failed:", e$message), type = "error")
@@ -170,13 +169,17 @@ coxServer <- function(id, dataset, current_theme, psm_store = NULL) {
       wcol <- attr(df, "psm_weights_col")
       fits <- list()
       for (v in input$uni_vars) {
-        cols <- c("time", "event", v, if (!is.null(wcol)) wcol)
-        df_sub <- df %>% select(all_of(cols)) %>% na.omit()
-        form <- safe_formula("Surv(time, event)", v)
-        fits[[v]] <- tryCatch({
-          if (!is.null(wcol)) coxph(form, data = df_sub, weights = df_sub[[wcol]], robust = TRUE)
-          else coxph(form, data = df_sub)
-        }, error = function(e) NULL)
+        # local(): the fit re-reads df_sub through its formula environment, so
+        # each variable needs its own or gtsummary sees the last loop's data.
+        fits[[v]] <- local({
+          cols <- c("time", "event", v, if (!is.null(wcol)) c(wcol, "subclass"))
+          df_sub <- df %>% select(all_of(cols)) %>% na.omit()
+          form <- safe_formula("Surv(time, event)", v)
+          tryCatch({
+            if (!is.null(wcol)) coxph(form, data = df_sub, weights = df_sub[[wcol]], cluster = subclass, robust = TRUE)
+            else coxph(form, data = df_sub)
+          }, error = function(e) NULL)
+        })
       }
       fits
     })
@@ -184,6 +187,7 @@ coxServer <- function(id, dataset, current_theme, psm_store = NULL) {
     # --- Outputs ---
     output$uni_table <- render_gt({
       req(input$uni_vars, uni_fits())
+      require_packages_ui(c("gtsummary", "broom.helpers"))
       fits <- uni_fits()
       valid <- names(fits)[!vapply(fits, is.null, logical(1))]
       validate(need(length(valid) > 0, "No univariate models could be fitted."))
@@ -198,13 +202,52 @@ coxServer <- function(id, dataset, current_theme, psm_store = NULL) {
 
     output$multi_table <- render_gt({
       req(multi_fit())
+      require_packages_ui(c("gtsummary", "broom.helpers"))
       tbl_regression(multi_fit(), exponentiate = TRUE) %>% as_gt()
     })
 
-    output$concordance_table <- render_gt({
+    concordance_df <- reactive({
       req(multi_fit())
       c_stat <- summary(multi_fit())$concordance
-      data.frame(Metric = "Concordance", Value = round(c_stat[1], 3)) %>% gt()
+      data.frame(Metric = "Concordance", Value = round(unname(c_stat[1]), 3),
+                 stringsAsFactors = FALSE)
+    })
+
+    output$concordance_table <- render_gt({
+      req(concordance_df())
+      concordance_df() %>% gt()
+    })
+
+    vif_df <- reactive({
+      req(multi_fit(), input$show_vif)
+      validate(need(length(input$multi_vars) >= 2, "Select at least 2 multivariate variables to compute VIF."))
+      require_packages_ui("car")
+      vif_res <- tryCatch(car::vif(multi_fit()), error = function(e) NULL)
+      validate(need(!is.null(vif_res), "Could not compute VIF for this model."))
+      if (is.matrix(vif_res)) {
+        df <- as.data.frame(vif_res)
+        df$Variable <- rownames(df)
+        df$VIF <- (df$`GVIF^(1/(2*Df))`)^2
+        res_df <- df %>% select(Variable, Df, GVIF, VIF)
+      } else {
+        res_df <- data.frame(Variable = names(vif_res), VIF = unname(vif_res),
+                             stringsAsFactors = FALSE)
+      }
+      res_df %>%
+        mutate(Interpretation = case_when(
+          VIF < 2 ~ "No issue",
+          VIF >= 2 & VIF <= 5 ~ "Mild correlation",
+          VIF > 5 & VIF <= 10 ~ "Problematic",
+          VIF > 10 ~ "Serious collinearity"
+        ))
+    })
+
+    output$vif_table <- render_gt({
+      req(vif_df())
+      vif_df() %>%
+        gt() %>%
+        fmt_number(columns = any_of(c("GVIF", "VIF")), decimals = 2) %>%
+        tab_header(title = "Variance Inflation Factor (VIF)")
     })
 
     # --- Univariate forest plots ---
@@ -228,6 +271,7 @@ coxServer <- function(id, dataset, current_theme, psm_store = NULL) {
           out_id <- paste0("uni_forest_", make.names(var_name))
           output[[out_id]] <- renderPlot({
             req(fit_obj)
+            require_packages_ui(c("gtsummary", "broom.helpers", "patchwork"))
             custom_forest_plot(fit_obj, title_text = paste("Univariate:", var_name))
           })
         })
@@ -237,6 +281,7 @@ coxServer <- function(id, dataset, current_theme, psm_store = NULL) {
     # --- Forest ---
     output$multi_forest <- renderPlot({
       req(multi_fit())
+      require_packages_ui("survminer")
       ggforest(multi_fit())
     })
 
@@ -248,10 +293,10 @@ coxServer <- function(id, dataset, current_theme, psm_store = NULL) {
         df <- cox_df()
         wcol <- attr(df, "psm_weights_col")
         rows <- lapply(input$uni_vars, function(v) {
-          cols <- c("time", "event", v, if (!is.null(wcol)) wcol)
+          cols <- c("time", "event", v, if (!is.null(wcol)) c(wcol, "subclass"))
           df_sub <- df %>% select(all_of(cols)) %>% na.omit()
           fit <- tryCatch({
-            if (!is.null(wcol)) coxph(safe_formula("Surv(time, event)", v), data = df_sub, weights = df_sub[[wcol]], robust = TRUE)
+            if (!is.null(wcol)) coxph(safe_formula("Surv(time, event)", v), data = df_sub, weights = df_sub[[wcol]], cluster = subclass, robust = TRUE)
             else coxph(safe_formula("Surv(time, event)", v), data = df_sub)
           }, error = function(e) NULL)
           if (is.null(fit)) return(NULL)
@@ -269,9 +314,26 @@ coxServer <- function(id, dataset, current_theme, psm_store = NULL) {
       }
     )
 
+    output$dl_tbl_concordance <- downloadHandler(
+      filename = function() "cox_concordance.csv",
+      content = function(file) {
+        req(concordance_df())
+        write.csv(concordance_df(), file, row.names = FALSE)
+      }
+    )
+
+    output$dl_tbl_vif <- downloadHandler(
+      filename = function() "cox_vif.csv",
+      content = function(file) {
+        req(vif_df())
+        write.csv(vif_df(), file, row.names = FALSE)
+      }
+    )
+
     output$dl_plt_cox_forest <- downloadHandler(
       filename = function() "cox_forest_plot.png",
       content = function(file) {
+        req(pkg_available("survminer"))
         p <- ggforest(multi_fit())
         ggsave(file, p, width = 10, height = 8)
       }

@@ -45,33 +45,23 @@ dataImportUI <- function(id) {
         hr(),
         withSpinner(plotOutput(ns("missing_plot"), height = "350px"), type = 6, color = "#7c3aed")
       )
-    ),
-    fluidRow(
-      box(
-        title = "Variable Type Management", status = "info", width = 12,
-        collapsible = TRUE, collapsed = TRUE,
-        p("Change variable types for analysis. Changes apply to the working copy only."),
-        fluidRow(
-          column(4, uiOutput(ns("type_var_select"))),
-          column(4, uiOutput(ns("type_new_type"))),
-          column(4, br(), actionButton(ns("apply_type"), "Apply Change",
-                                       class = "btn-primary", icon = icon("exchange-alt")))
-        ),
-        hr(),
-        verbatimTextOutput(ns("type_change_log"))
-      )
     )
   )
 }
 
-dataImportServer <- function(id, active_dataset = NULL) {
+dataImportServer <- function(id, data_store = NULL, active_dataset = NULL,
+                             on_upload = NULL, current_theme = reactive("light")) {
   moduleServer(id, function(input, output, session) {
     ns <- session$ns
+
+    if (is.null(data_store)) {
+      data_store <- reactiveVal(NULL)
+    }
 
     max_import_size_mb <- 200
     max_import_rows <- 500000
 
-    raw_data <- reactive({
+    observeEvent(input$dataFile, {
       req(input$dataFile)
       ext <- tolower(tools::file_ext(input$dataFile$name))
 
@@ -82,21 +72,24 @@ dataImportServer <- function(id, active_dataset = NULL) {
                   input$dataFile$name, file_size_mb, max_import_size_mb),
           type = "error", duration = 8
         )
-        return(NULL)
+        return()
       }
 
-      tryCatch({
+      loaded <- tryCatch({
         df <- switch(ext,
-          "sav" = haven::as_factor(haven::read_sav(input$dataFile$datapath)),
-          "csv" = read.csv(input$dataFile$datapath, stringsAsFactors = FALSE),
+          "sav" = haven::read_sav(input$dataFile$datapath, user_na = TRUE),
+          "csv" = read.csv(input$dataFile$datapath, stringsAsFactors = FALSE,
+                           check.names = FALSE, na.strings = c("NA", ""),
+                           fileEncoding = "UTF-8-BOM"),
           "xlsx" = readxl::read_excel(input$dataFile$datapath),
           "xls"  = readxl::read_excel(input$dataFile$datapath),
-          "dta" = haven::as_factor(haven::read_dta(input$dataFile$datapath)),
+          "dta" = haven::read_dta(input$dataFile$datapath),
           {
             showNotification("Unsupported file format.", type = "error")
             return(NULL)
           }
         )
+        if (is.null(df)) return(NULL)
         if (nrow(df) > max_import_rows) {
           showNotification(
             sprintf("'%s' has %s rows, which exceeds the %s-row import limit.",
@@ -106,24 +99,23 @@ dataImportServer <- function(id, active_dataset = NULL) {
           )
           return(NULL)
         }
-        showNotification(
-          paste0("Loaded '", input$dataFile$name, "' — ",
-                 nrow(df), " rows, ", ncol(df), " variables."),
-          type = "message", duration = 5
-        )
         as.data.frame(df)
       }, error = function(e) {
         showNotification(paste("Error reading file:", e$message), type = "error")
         NULL
       })
-    })
 
-    type_log <- reactiveVal(character(0))
-    working_data <- reactiveVal(NULL)
-
-    observe({
-      req(raw_data())
-      working_data(raw_data())
+      if (!is.null(loaded)) {
+        if (is.function(on_upload)) {
+          on_upload()
+        }
+        data_store(loaded)
+        showNotification(
+          paste0("Loaded '", input$dataFile$name, "' — ",
+                 nrow(loaded), " rows, ", ncol(loaded), " variables."),
+          type = "message", duration = 5
+        )
+      }
     })
 
     display_data <- reactive({
@@ -131,8 +123,8 @@ dataImportServer <- function(id, active_dataset = NULL) {
         ad <- tryCatch(active_dataset(), error = function(e) NULL)
         if (!is.null(ad)) return(as.data.frame(ad))
       }
-      wd <- working_data()
-      if (!is.null(wd)) as.data.frame(wd) else NULL
+      wd <- data_store()
+      if (!is.null(wd)) as_analysis(wd) else NULL
     })
 
     output$dataset_summary <- renderUI({
@@ -272,50 +264,11 @@ dataImportServer <- function(id, active_dataset = NULL) {
           ),
           x = NULL, y = "Count of Missing Values"
         ) +
-        theme_oncodash() +
+        theme_celestial(current_theme()) +
         theme(
           panel.grid.major.y = element_blank(),
           panel.grid.major.x = element_line(color = "#f3f4f6")
         )
-    })
-
-    output$type_var_select <- renderUI({
-      req(working_data())
-      selectInput(ns("type_target_var"), "Select Variable:",
-                  choices = names(working_data()))
-    })
-
-    output$type_new_type <- renderUI({
-      req(input$type_target_var)
-      selectInput(ns("type_target_type"), "Convert To:",
-                  choices = c("Numeric", "Factor", "Character", "Date"))
-    })
-
-    observeEvent(input$apply_type, {
-      req(working_data(), input$type_target_var, input$type_target_type)
-      df <- working_data()
-      var <- input$type_target_var
-      new_type <- input$type_target_type
-
-      tryCatch({
-        df[[var]] <- switch(new_type,
-          "Numeric"   = as.numeric(as.character(df[[var]])),
-          "Factor"    = as.factor(df[[var]]),
-          "Character" = as.character(df[[var]]),
-          "Date"      = as.Date(df[[var]])
-        )
-        working_data(df)
-        log_entry <- paste0("[", Sys.time(), "] ", var, " -> ", new_type)
-        type_log(c(type_log(), log_entry))
-        showNotification(paste0("'", var, "' converted to ", new_type), type = "message")
-      }, error = function(e) {
-        showNotification(paste("Conversion failed:", e$message), type = "error")
-      })
-    })
-
-    output$type_change_log <- renderPrint({
-      if (length(type_log()) == 0) cat("No type changes applied yet.")
-      else cat(paste(type_log(), collapse = "\n"))
     })
 
     output$dl_tbl_var_inspector <- downloadHandler(
@@ -336,11 +289,6 @@ dataImportServer <- function(id, active_dataset = NULL) {
       }
     )
 
-    outputOptions(output, "var_inspector", suspendWhenHidden = FALSE)
-    outputOptions(output, "missing_table", suspendWhenHidden = FALSE)
-    outputOptions(output, "missing_plot", suspendWhenHidden = FALSE)
-    outputOptions(output, "data_preview", suspendWhenHidden = FALSE)
-
-    return(reactive({ working_data() }))
+    return(reactive({ data_store() }))
   })
 }

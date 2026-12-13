@@ -90,9 +90,34 @@ psmUI <- function(id) {
   )
 }
 
-psmServer <- function(id, dataset, psm_store, current_theme) {
+psmServer <- function(id, dataset, psm_store, current_theme, request_packages = NULL) {
   moduleServer(id, function(input, output, session) {
     ns <- session$ns
+
+    psm_run_trigger <- reactiveVal(0L)
+
+    observeEvent(input$run_analysis, {
+      method <- input$match_method %||% "nearest"
+      method_pkgs <- psm_method_packages(method)
+      needed <- unique(c(tab_packages("tab_psm"), method_pkgs))
+      label <- if (length(method_pkgs) > 0L) {
+        paste0("Propensity Score Matching (", method, " method)")
+      } else {
+        "Propensity Score Matching"
+      }
+
+      if (!is.null(request_packages)) {
+        request_packages(
+          pkgs = needed,
+          label = label,
+          on_ready = function() {
+            psm_run_trigger(psm_run_trigger() + 1L)
+          }
+        )
+      } else {
+        psm_run_trigger(psm_run_trigger() + 1L)
+      }
+    })
 
     output$treatment_var_ui <- renderUI({
       req(dataset())
@@ -146,14 +171,15 @@ psmServer <- function(id, dataset, psm_store, current_theme) {
       validate(need(nrow(df_sub) > 10, "Not enough complete cases to match."))
       validate(need(length(unique(df_sub$.psm_treat)) == 2, "Treatment variable must have both a treated and a control group present."))
       form <- safe_formula(".psm_treat", input$covariates)
-      list(df_sub = df_sub, form = form)
-    }) %>% bindEvent(input$run_analysis)
+      list(df_sub = df_sub, form = form, method = input$match_method %||% "nearest")
+    }) %>% bindEvent(psm_run_trigger(), ignoreInit = TRUE)
 
     match_obj <- reactive({
       req(psm_prep())
       p <- psm_prep()
+      require_packages_ui(c("MatchIt", psm_method_packages(p$method)))
       args <- list(
-        formula = p$form, data = p$df_sub, method = input$match_method,
+        formula = p$form, data = p$df_sub, method = p$method,
         distance = "glm", link = tolower(input$distance_link), ratio = input$ratio
       )
       if (!is.null(input$caliper) && input$caliper > 0) args$caliper <- input$caliper
@@ -173,6 +199,7 @@ psmServer <- function(id, dataset, psm_store, current_theme) {
 
     bal_tab <- reactive({
       req(match_obj())
+      require_packages_ui("cobalt")
       tryCatch(cobalt::bal.tab(match_obj(), un = TRUE, binary = "std"), error = function(e) NULL)
     })
 
@@ -220,6 +247,7 @@ psmServer <- function(id, dataset, psm_store, current_theme) {
 
     love_plot_obj <- reactive({
       req(match_obj())
+      require_packages_ui("cobalt")
       tryCatch(
         cobalt::love.plot(match_obj(), stat = "mean.diffs", abs = TRUE, binary = "std",
                           thresholds = c(m = 0.1), colors = c("#ef4444", "#7c3aed")),
@@ -239,7 +267,7 @@ psmServer <- function(id, dataset, psm_store, current_theme) {
         geom_density(alpha = 0.5) +
         scale_fill_manual(values = c("Control" = "#3b82f6", "Treated" = "#7c3aed"), name = NULL) +
         labs(x = "Propensity Score", y = "Density", title = "Propensity Score Overlap (Pre-Match)") +
-        theme_oncodash(current_theme())
+        theme_celestial(current_theme())
     })
 
     output$overlap_plot <- renderPlot({
@@ -247,20 +275,34 @@ psmServer <- function(id, dataset, psm_store, current_theme) {
       overlap_plot_obj()
     })
 
-    output$table1_before <- render_gt({
+    table1_before_tbl <- reactive({
       req(psm_prep(), input$covariates)
+      require_packages_ui("gtsummary")
       df <- psm_prep()$df_sub %>% select(.psm_treat, all_of(input$covariates))
-      tryCatch({
-        gtsummary::tbl_summary(df, by = .psm_treat) %>% gtsummary::add_p() %>% gtsummary::as_gt()
-      }, error = function(e) data.frame(Error = e$message) %>% gt())
+      tryCatch(
+        gtsummary::tbl_summary(df, by = .psm_treat) %>% gtsummary::add_p(),
+        error = function(e) NULL
+      )
+    })
+
+    table1_after_tbl <- reactive({
+      req(matched_data(), input$covariates)
+      require_packages_ui("gtsummary")
+      df <- matched_data() %>% select(.psm_treat, all_of(input$covariates))
+      tryCatch(
+        gtsummary::tbl_summary(df, by = .psm_treat) %>% gtsummary::add_p(),
+        error = function(e) NULL
+      )
+    })
+
+    output$table1_before <- render_gt({
+      validate(need(!is.null(table1_before_tbl()), "Table 1 could not be built for these covariates."))
+      table1_before_tbl() %>% gtsummary::as_gt()
     })
 
     output$table1_after <- render_gt({
-      req(matched_data(), input$covariates)
-      df <- matched_data() %>% select(.psm_treat, all_of(input$covariates))
-      tryCatch({
-        gtsummary::tbl_summary(df, by = .psm_treat) %>% gtsummary::add_p() %>% gtsummary::as_gt()
-      }, error = function(e) data.frame(Error = e$message) %>% gt())
+      validate(need(!is.null(table1_after_tbl()), "Table 1 could not be built for these covariates."))
+      table1_after_tbl() %>% gtsummary::as_gt()
     })
 
     # --- Optional weighted outcome analysis on the matched cohort ---
@@ -280,7 +322,7 @@ psmServer <- function(id, dataset, psm_store, current_theme) {
     weighted_cox_fit <- reactive({
       req(weighted_data())
       tryCatch(
-        coxph(Surv(time, event) ~ .psm_treat, data = weighted_data(), weights = weighted_data()$weights, robust = TRUE),
+        coxph(Surv(time, event) ~ .psm_treat, data = weighted_data(), weights = weighted_data()$weights, cluster = subclass, robust = TRUE),
         error = function(e) {
           showNotification(paste("Weighted Cox model failed:", e$message), type = "error")
           NULL
@@ -305,15 +347,17 @@ psmServer <- function(id, dataset, psm_store, current_theme) {
 
     output$weighted_km_plot <- renderPlot({
       req(weighted_km_fit(), weighted_data())
+      require_packages_ui("survminer")
       pval_label <- weighted_km_pval_label()
       p <- ggsurvplot(weighted_km_fit(), data = weighted_data(), pval = pval_label %||% FALSE,
-                       palette = onco_palette, ggtheme = theme_oncodash(current_theme()),
+                       palette = onco_palette, ggtheme = theme_celestial(current_theme()),
                        title = "Weighted Kaplan-Meier (Matched Cohort)")
       print(p)
     })
 
     output$weighted_cox_table <- render_gt({
       req(weighted_cox_fit())
+      require_packages_ui(c("gtsummary", "broom.helpers"))
       tbl_regression(weighted_cox_fit(), exponentiate = TRUE) %>% bold_p() %>% as_gt()
     })
 
@@ -337,24 +381,24 @@ psmServer <- function(id, dataset, psm_store, current_theme) {
     output$dl_tbl_psm_table1_before <- downloadHandler(
       filename = function() "psm_table1_before.csv",
       content = function(file) {
-        req(psm_prep())
-        write.csv(psm_prep()$df_sub, file, row.names = FALSE)
+        req(table1_before_tbl())
+        write.csv(gtsummary::as_tibble(table1_before_tbl()), file, row.names = FALSE)
       }
     )
     output$dl_tbl_psm_table1_after <- downloadHandler(
       filename = function() "psm_table1_after.csv",
       content = function(file) {
-        req(matched_data())
-        write.csv(matched_data(), file, row.names = FALSE)
+        req(table1_after_tbl())
+        write.csv(gtsummary::as_tibble(table1_after_tbl()), file, row.names = FALSE)
       }
     )
     output$dl_plt_psm_km <- downloadHandler(
       filename = function() "psm_weighted_km.png",
       content = function(file) {
-        req(weighted_km_fit(), weighted_data())
+        req(weighted_km_fit(), weighted_data(), pkg_available("survminer"))
         pval_label <- weighted_km_pval_label()
         p <- ggsurvplot(weighted_km_fit(), data = weighted_data(), pval = pval_label %||% FALSE,
-                         palette = onco_palette, ggtheme = theme_oncodash(current_theme()))
+                         palette = onco_palette, ggtheme = theme_celestial(current_theme()))
         png(file, width = 1000, height = 700, res = 130)
         print(p)
         dev.off()
@@ -375,14 +419,14 @@ psmServer <- function(id, dataset, psm_store, current_theme) {
         match_summary = match_summary(),
         bal_before = if (!is.null(bt)) bt$Balance$Diff.Un else NULL,
         bal_after = if (!is.null(bt)) bt$Balance$Diff.Adj else NULL,
-        method = input$match_method,
+        method = psm_prep()$method,
         ratio = input$ratio,
         treatment_var = input$treatment_var,
         covariates = input$covariates,
         outcome_fit = if (isTRUE(input$enable_outcome_linkage)) weighted_cox_fit() else NULL,
         outcome_label = input$time_var
       )
-    }) %>% bindEvent(input$run_analysis, ignoreNULL = FALSE)
+    }) %>% bindEvent(psm_run_trigger(), ignoreInit = TRUE)
 
     bind_manuscript_panel(output, "psm_main", psm_manuscript_text, "psm_manuscript.txt")
   })

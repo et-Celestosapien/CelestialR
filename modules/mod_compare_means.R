@@ -110,6 +110,7 @@ compareMeansServer <- function(id, dataset, current_theme) {
 
     # Assumption checks
     assumptions <- reactive({
+      if (!is.null(session$userData$pkg_version)) session$userData$pkg_version()
       req(analysis_data())
       ad <- analysis_data()
       groups <- split(ad$value, ad$group)
@@ -124,7 +125,7 @@ compareMeansServer <- function(id, dataset, current_theme) {
 
       # Levene's test
       levene_p <- NA
-      if (length(groups) >= 2) {
+      if (length(groups) >= 2 && pkg_available("car")) {
         tryCatch({
           lt <- car::leveneTest(value ~ group, data = ad)
           levene_p <- lt$`Pr(>F)`[1]
@@ -184,8 +185,8 @@ compareMeansServer <- function(id, dataset, current_theme) {
         tab_options(table.width = pct(100))
     })
 
-    # Main test
-    output$test_results <- render_gt({
+    # Main test (computed once and shared by results table and interpretation)
+    test_result_df <- reactive({
       req(analysis_data())
       ad <- analysis_data()
       ng <- n_groups()
@@ -202,7 +203,7 @@ compareMeansServer <- function(id, dataset, current_theme) {
         }
       }
 
-      result <- tryCatch({
+      tryCatch({
         switch(test_type,
           "t_ind" = {
             t <- t.test(value ~ group, data = ad, var.equal = TRUE)
@@ -258,8 +259,11 @@ compareMeansServer <- function(id, dataset, current_theme) {
         data.frame(Test = "Error", Statistic = NA, df = NA, p_value = NA,
                    Note = e$message)
       })
+    })
 
-      result %>%
+    output$test_results <- render_gt({
+      req(test_result_df())
+      test_result_df() %>%
         gt() %>%
         tab_header(title = "Test Results") %>%
         fmt(columns = "p_value", fns = function(x) format_pval(x)) %>%
@@ -269,43 +273,23 @@ compareMeansServer <- function(id, dataset, current_theme) {
 
     # Test interpretation
     output$test_interpretation <- renderUI({
-      req(analysis_data())
-      ad <- analysis_data()
+      req(test_result_df())
+      res <- test_result_df()
+      p <- suppressWarnings(as.numeric(res$p_value[1]))
+      if (length(p) != 1L || is.na(p)) return(NULL)
       ng <- n_groups()
-      a <- assumptions()
-
-      test_type <- input$test_type
-      if (test_type == "auto") {
-        test_type <- if (ng == 2) {
-          if (a$all_normal) { if (a$equal_var) "t_ind" else "t_welch" }
-          else "mann_whitney"
-        } else {
-          if (a$all_normal) "anova" else "kruskal"
-        }
-      }
-
-      p <- tryCatch({
-        switch(test_type,
-          "t_ind" =, "t_welch" = t.test(value ~ group, data = ad)$p.value,
-          "mann_whitney" = wilcox.test(value ~ group, data = ad)$p.value,
-          "anova" = summary(aov(value ~ group, data = ad))[[1]]$`Pr(>F)`[1],
-          "kruskal" = kruskal.test(value ~ group, data = ad)$p.value,
-          NA
-        )
-      }, error = function(e) NA)
-
-      if (is.na(p)) return(NULL)
+      test_name <- res$Test[1]
 
       if (p < 0.05) {
         interpretation_box(
-          paste0("There is a statistically significant difference in '", input$dep_var,
+          paste0(test_name, ": there is a statistically significant difference in '", input$dep_var,
                  "' across groups of '", input$group_var, "' (p = ", format_pval(p),
                  "). ", if (ng > 2) "Post-hoc tests can identify which groups differ." else ""),
           type = "success"
         )
       } else {
         interpretation_box(
-          paste0("No statistically significant difference in '", input$dep_var,
+          paste0(test_name, ": no statistically significant difference in '", input$dep_var,
                  "' across groups of '", input$group_var, "' (p = ", format_pval(p), ")."),
           type = "info"
         )
@@ -315,6 +299,7 @@ compareMeansServer <- function(id, dataset, current_theme) {
     # Effect size
     output$effect_size_table <- render_gt({
       req(analysis_data())
+      require_packages_ui("effectsize")
       ad <- analysis_data()
       ng <- n_groups()
 
@@ -364,7 +349,7 @@ compareMeansServer <- function(id, dataset, current_theme) {
           scale_fill_manual(values = onco_palette) +
           labs(title = paste(input$dep_var, "by", input$group_var),
                x = input$group_var, y = input$dep_var) +
-          theme_oncodash() + theme(legend.position = "none")
+          theme_celestial(current_theme()) + theme(legend.position = "none")
       } else {
         ggplot(ad, aes(x = group, y = value, fill = group)) +
           geom_boxplot(alpha = 0.75, outlier.color = "#ef4444", outlier.shape = 1) +
@@ -372,7 +357,7 @@ compareMeansServer <- function(id, dataset, current_theme) {
           scale_fill_manual(values = onco_palette) +
           labs(title = paste(input$dep_var, "by", input$group_var),
                x = input$group_var, y = input$dep_var) +
-          theme_oncodash() + theme(legend.position = "none")
+          theme_celestial(current_theme()) + theme(legend.position = "none")
       }
     })
 
@@ -406,17 +391,14 @@ compareMeansServer <- function(id, dataset, current_theme) {
             )
           },
           "dunn" = {
-            if (pkg_available("rstatix")) {
-              dt <- rstatix::dunn_test(value ~ group, data = ad)
-              data.frame(
-                Comparison = paste(dt$group1, "vs", dt$group2),
-                Statistic = round(dt$statistic, 3),
-                p_adjusted = dt$p.adj,
-                Significance = dt$p.adj.signif
-              )
-            } else {
-              data.frame(Note = "rstatix package required for Dunn's test")
-            }
+            require_packages_ui("rstatix")
+            dt <- rstatix::dunn_test(value ~ group, data = ad)
+            data.frame(
+              Comparison = paste(dt$group1, "vs", dt$group2),
+              Statistic = round(dt$statistic, 3),
+              p_adjusted = dt$p.adj,
+              Significance = dt$p.adj.signif
+            )
           }
         )
 

@@ -1,7 +1,7 @@
-Package: OncoDashR
-Title: OncoDash R — Oncology Research Analysis Suite
+Package: CelestialR
+Title: Celestial R — Oncology Research Analysis Suite
 Version: 1.0.0
-Authors@R: person("OncoDash", role = c("aut", "cre"), email = "oncodash@example.com")
+Authors@R: person("Celestial", role = c("aut", "cre"), email = "celestial@example.com")
 Description: Shiny application for clinical and radiation oncology research:
     descriptive/inferential statistics, survival analysis, propensity score
     matching, and study-design tools (dose-toxicity correlation, CTCAE

@@ -136,6 +136,7 @@ correlationServer <- function(id, dataset, current_theme) {
     # Heatmap reactive
     corr_plot_obj <- reactive({
       req(corr_results())
+      require_packages_ui("corrplot")
       res <- corr_results()
       theme_colors <- get_theme_colors(current_theme())
       
@@ -168,16 +169,17 @@ correlationServer <- function(id, dataset, current_theme) {
     # Scatter matrix reactive
     scatter_plot_obj <- reactive({
       req(corr_results(), input$show_scatter)
+      require_packages_ui("GGally")
       res <- corr_results()
       accent <- get_theme_colors(current_theme())$accent
 
-      if (pkg_available("GGally") && ncol(res$data) <= 8) {
+      if (ncol(res$data) <= 8) {
         GGally::ggpairs(
           res$data,
           lower = list(continuous = GGally::wrap("points", alpha = 0.4, color = accent)),
           upper = list(continuous = GGally::wrap("cor", size = 4)),
           diag = list(continuous = GGally::wrap("densityDiag", fill = accent, alpha = 0.4))
-        ) + theme_oncodash(theme = current_theme(), base_size = 10)
+        ) + theme_celestial(theme = current_theme(), base_size = 10)
       } else {
         NULL
       }

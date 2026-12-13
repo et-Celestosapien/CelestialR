@@ -157,75 +157,83 @@ dataTransformUI <- function(id) {
   )
 }
 
-dataTransformServer <- function(id, dataset) {
+dataTransformServer <- function(id, data_store, undo_stack = NULL,
+                                current_theme = reactive("light")) {
   moduleServer(id, function(input, output, session) {
     ns <- session$ns
 
-    # Internal reactive dataset that tracks all transformations
-    transformed_data <- reactiveVal(NULL)
     transform_log <- reactiveVal(character(0))
 
-    # Initialize transformed_data when dataset changes (upload)
-    observe({
-      req(dataset())
-      transformed_data(dataset())
-    })
+    commit_transform <- function(old_df, new_df) {
+      if (!is.null(undo_stack)) {
+        undo_stack(push_undo_state(undo_stack(), old_df, max_depth = 10L))
+      }
+      data_store(new_df)
+    }
 
     log_action <- function(msg) {
       transform_log(c(transform_log(),
                       paste0("[", format(Sys.time(), "%H:%M:%S"), "] ", msg)))
     }
 
+    analysis_view <- reactive({
+      df <- data_store()
+      if (is.null(df)) return(NULL)
+      as_analysis(df)
+    })
+
     # --- Dynamic UI ---
     output$recode_var_ui <- renderUI({
-      req(transformed_data())
+      req(data_store())
       selectInput(ns("recode_var"), "Variable to Recode:",
-                  choices = names(transformed_data()))
+                  choices = names(data_store()))
     })
 
     output$recode_current_values <- renderUI({
-      req(transformed_data(), input$recode_var)
-      vals <- unique(transformed_data()[[input$recode_var]])
+      req(analysis_view(), input$recode_var)
+      df_a <- analysis_view()
+      req(input$recode_var %in% names(df_a))
+      vals <- unique(na.omit(df_a[[input$recode_var]]))
       tags$div(
         h5("Current Values:"),
-        tags$code(paste(head(sort(vals), 20), collapse = ", "),
+        tags$code(paste(head(sort(as.character(vals)), 20), collapse = ", "),
                   if (length(vals) > 20) "..." else "")
       )
     })
 
     output$bin_var_ui <- renderUI({
-      req(transformed_data())
-      num_cols <- get_numeric_cols(transformed_data())
+      req(analysis_view())
+      num_cols <- get_numeric_cols(analysis_view())
       selectInput(ns("bin_var"), "Numeric Variable:", choices = num_cols)
     })
 
     output$tte_start_ui <- renderUI({
-      req(transformed_data())
+      req(data_store())
       selectInput(ns("tte_start"), "Start Date Variable:",
-                  choices = names(transformed_data()))
+                  choices = names(data_store()))
     })
 
     output$tte_end_ui <- renderUI({
-      req(transformed_data())
+      req(data_store())
       selectInput(ns("tte_end"), "End Date Variable:",
-                  choices = names(transformed_data()))
+                  choices = names(data_store()))
     })
 
     output$zscore_var_ui <- renderUI({
-      req(transformed_data())
-      num_cols <- get_numeric_cols(transformed_data())
+      req(analysis_view())
+      num_cols <- get_numeric_cols(analysis_view())
       selectizeInput(ns("zscore_vars"), "Variables to Standardize:",
                      choices = num_cols, multiple = TRUE)
     })
 
     output$compute_varlist <- renderPrint({
-      req(transformed_data())
-      cat(paste(names(transformed_data()), collapse = "  |  "))
+      req(data_store())
+      cat(paste(names(data_store()), collapse = "  |  "))
     })
 
     # --- Recode ---
     output$recode_preview <- renderPrint({
-      req(transformed_data(), input$recode_var, input$recode_map)
+      req(data_store(), input$recode_var, input$recode_map)
       if (nchar(trimws(input$recode_map)) == 0) {
         cat("Enter mappings above.")
         return()
@@ -238,19 +246,23 @@ dataTransformServer <- function(id, dataset) {
     })
 
     observeEvent(input$apply_recode, {
-      req(transformed_data(), input$recode_var,
+      req(data_store(), input$recode_var,
           nchar(trimws(input$recode_map)) > 0)
       tryCatch({
-        df <- transformed_data()
+        df <- data_store()
+        old_df <- df
         var <- input$recode_var
+        req(var %in% names(df))
         new_name <- if (nchar(trimws(input$recode_new_name)) > 0) {
-          input$recode_new_name
+          trimws(input$recode_new_name)
         } else {
           var
         }
 
         pairs <- trimws(unlist(strsplit(input$recode_map, ";")))
-        old_vals <- df[[var]]
+        # Use analysis view of target column (labels + user-missing -> NA)
+        # while writing back onto `df` so all untouched columns keep metadata.
+        old_vals <- as_analysis(df)[[var]]
         new_vals <- as.character(old_vals)
         else_val <- NULL
 
@@ -260,7 +272,7 @@ dataTransformServer <- function(id, dataset) {
             if (tolower(kv[1]) == "else") {
               else_val <- kv[2]
             } else {
-              new_vals[as.character(old_vals) == kv[1]] <- kv[2]
+              new_vals[!is.na(old_vals) & as.character(old_vals) == kv[1]] <- kv[2]
             }
           }
         }
@@ -270,11 +282,11 @@ dataTransformServer <- function(id, dataset) {
             if (tolower(kv[1]) != "else") kv[1] else NA
           })
           matched <- na.omit(matched)
-          new_vals[!(as.character(old_vals) %in% matched)] <- else_val
+          new_vals[!is.na(old_vals) & !(as.character(old_vals) %in% matched)] <- else_val
         }
 
         df[[new_name]] <- new_vals
-        transformed_data(df)
+        commit_transform(old_df, df)
         showNotification(paste0("Recoded '", var, "' -> '", new_name, "'"),
                          type = "message")
         log_action(paste0("Recode: ", var, " -> ", new_name))
@@ -285,22 +297,22 @@ dataTransformServer <- function(id, dataset) {
 
     # --- Compute ---
     output$compute_preview <- renderPrint({
-      req(transformed_data(), input$compute_expr)
+      req(analysis_view(), input$compute_expr)
       tryCatch({
-        df <- transformed_data()
-        res <- safe_eval_transform(input$compute_expr, df)
+        res <- safe_eval_transform(input$compute_expr, analysis_view())
         cat("Result Preview (first 10):\n")
         print(head(res, 10))
       }, error = function(e) cat("Error in expression:", e$message))
     })
 
     observeEvent(input$apply_compute, {
-      req(transformed_data(), input$compute_name, input$compute_expr)
+      req(data_store(), input$compute_name, input$compute_expr)
       tryCatch({
-        df <- transformed_data()
-        res <- safe_eval_transform(input$compute_expr, df)
+        df <- data_store()
+        old_df <- df
+        res <- safe_eval_transform(input$compute_expr, as_analysis(df))
         df[[input$compute_name]] <- res
-        transformed_data(df)
+        commit_transform(old_df, df)
         showNotification(paste0("Computed variable '", input$compute_name, "'"),
                          type = "message")
         log_action(paste0("Compute: ", input$compute_name, " = ",
@@ -312,9 +324,10 @@ dataTransformServer <- function(id, dataset) {
 
     # --- Bin Histogram ---
     output$bin_hist <- renderPlot({
-      req(transformed_data(), input$bin_var)
-      df <- transformed_data()
-      vals <- na.omit(as.numeric(df[[input$bin_var]]))
+      req(analysis_view(), input$bin_var)
+      df_a <- analysis_view()
+      req(input$bin_var %in% names(df_a))
+      vals <- na.omit(as.numeric(df_a[[input$bin_var]]))
       if (length(vals) < 2) {
         plot.new()
         text(0.5, 0.5, "Not enough data")
@@ -326,18 +339,19 @@ dataTransformServer <- function(id, dataset) {
                        bins = 30, alpha = 0.85) +
         labs(title = paste("Distribution of", input$bin_var),
              x = input$bin_var, y = "Count") +
-        theme_oncodash()
+        theme_celestial(current_theme())
     })
 
     observeEvent(input$apply_bin, {
-      req(transformed_data(), input$bin_var, input$bin_new_name)
+      req(data_store(), input$bin_var, input$bin_new_name)
       tryCatch({
-        df <- transformed_data()
-        x <- as.numeric(df[[input$bin_var]])
+        df <- data_store()
+        old_df <- df
+        x <- as.numeric(as_analysis(df)[[input$bin_var]])
         new_name <- input$bin_new_name
 
         if (input$bin_method == "equal_width") {
-          df[[new_name]] <- cut(x, breaks = input$bin_n)
+          df[[new_name]] <- cut(x, breaks = input$bin_n, include.lowest = TRUE)
         } else if (input$bin_method == "quantiles") {
           breaks <- unique(quantile(x, probs = seq(0, 1,
                                                  length.out = input$bin_n + 1),
@@ -345,7 +359,7 @@ dataTransformServer <- function(id, dataset) {
           df[[new_name]] <- cut(x, breaks = breaks, include.lowest = TRUE)
         } else if (input$bin_method == "custom") {
           cuts <- as.numeric(unlist(strsplit(input$bin_cuts, ",")))
-          df[[new_name]] <- cut(x, breaks = cuts)
+          df[[new_name]] <- cut(x, breaks = cuts, include.lowest = TRUE)
         }
 
         if (!is.null(input$bin_labels) && nchar(input$bin_labels) > 0) {
@@ -353,7 +367,7 @@ dataTransformServer <- function(id, dataset) {
           levels(df[[new_name]]) <- labs
         }
 
-        transformed_data(df)
+        commit_transform(old_df, df)
         showNotification(paste0("Binned '", input$bin_var, "' into '",
                                 new_name, "'"), type = "message")
         log_action(paste0("Bin: ", input$bin_var, " -> ", new_name,
@@ -365,11 +379,13 @@ dataTransformServer <- function(id, dataset) {
 
     # --- Time-to-Event ---
     observeEvent(input$apply_tte, {
-      req(transformed_data(), input$tte_start, input$tte_end, input$tte_name)
+      req(data_store(), input$tte_start, input$tte_end, input$tte_name)
       tryCatch({
-        df <- transformed_data()
-        d1 <- as.Date(df[[input$tte_start]])
-        d2 <- as.Date(df[[input$tte_end]])
+        df <- data_store()
+        old_df <- df
+        df_a <- as_analysis(df)
+        d1 <- as.Date(df_a[[input$tte_start]])
+        d2 <- as.Date(df_a[[input$tte_end]])
 
         diff_days <- as.numeric(difftime(d2, d1, units = "days"))
 
@@ -379,7 +395,7 @@ dataTransformServer <- function(id, dataset) {
           "years" = diff_days / 365.25
         )
 
-        transformed_data(df)
+        commit_transform(old_df, df)
         showNotification(paste0("Created TTE variable '", input$tte_name, "'"),
                          type = "message")
         log_action(paste0("TTE: ", input$tte_name, " (", input$tte_unit, ")"))
@@ -390,11 +406,12 @@ dataTransformServer <- function(id, dataset) {
 
     # --- Standardize ---
     output$zscore_preview <- renderPrint({
-      req(transformed_data(), input$zscore_vars)
+      req(analysis_view(), input$zscore_vars)
       cat("First 5 rows for selected variables (original vs. Z-score):\n")
-      df <- transformed_data()
+      df_a <- analysis_view()
       lapply(input$zscore_vars, function(v) {
-        x <- as.numeric(df[[v]])
+        if (!(v %in% names(df_a))) return(NULL)
+        x <- as.numeric(df_a[[v]])
         z <- as.numeric(scale(x))
         cat("\nVariable:", v, "\n")
         print(head(data.frame(Original = x, ZScore = z), 5))
@@ -402,14 +419,17 @@ dataTransformServer <- function(id, dataset) {
     })
 
     observeEvent(input$apply_zscore, {
-      req(transformed_data(), input$zscore_vars)
+      req(data_store(), input$zscore_vars)
       tryCatch({
-        df <- transformed_data()
+        df <- data_store()
+        old_df <- df
+        df_a <- as_analysis(df)
         for (v in input$zscore_vars) {
+          if (!(v %in% names(df_a))) next
           new_name <- paste0("z_", v)
-          df[[new_name]] <- as.numeric(scale(as.numeric(df[[v]])))
+          df[[new_name]] <- as.numeric(scale(as.numeric(df_a[[v]])))
         }
-        transformed_data(df)
+        commit_transform(old_df, df)
         showNotification("Standardized variables created.", type = "message")
         log_action(paste0("Standardize: ",
                           paste(input$zscore_vars, collapse = ", ")))
@@ -428,9 +448,8 @@ dataTransformServer <- function(id, dataset) {
       }
     })
 
-    # Return the transformed dataset for use in analysis modules
     reactive({
-      transformed_data()
+      data_store()
     })
   })
 }

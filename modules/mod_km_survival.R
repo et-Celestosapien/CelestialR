@@ -5,12 +5,11 @@
 library(shiny)
 library(shinydashboard)
 library(survival)
-library(survminer)
 library(gt)
 
 km_palette_presets <- function() {
   list(
-    "OncoDash (default)" = onco_palette,
+    "Celestial (default)" = onco_palette,
     "Nature" = c("#E64B35", "#4DBBD5", "#00A087", "#3C5488", "#F39B7F", "#8491B4"),
     "Lancet" = c("#00468B", "#ED0000", "#42B540", "#0099B4", "#925E9F", "#FDAF91"),
     "Colorblind-safe" = c("#0072B2", "#D55E00", "#009E73", "#CC79A7", "#F0E442", "#56B4E9"),
@@ -35,10 +34,10 @@ km_can_compare <- function(stratified, n_strata) {
 
 km_compute_pval <- function(fit, method = "log-rank") {
   pv <- tryCatch(
-    surv_pvalue(fit, method = method),
+    survminer::surv_pvalue(fit, method = method),
     error = function(e) {
       if (!identical(method, "log-rank")) {
-        tryCatch(surv_pvalue(fit, method = "log-rank"), error = function(e2) NULL)
+        tryCatch(survminer::surv_pvalue(fit, method = "log-rank"), error = function(e2) NULL)
       } else {
         NULL
       }
@@ -58,7 +57,7 @@ km_compute_pval <- function(fit, method = "log-rank") {
 # the same model that already correctly incorporates the weights.
 km_compute_weighted_pval <- function(data, formula) {
   fit <- tryCatch(
-    coxph(formula, data = data, weights = data$weights, robust = TRUE),
+    coxph(formula, data = data, weights = weights, cluster = subclass, robust = TRUE),
     error = function(e) NULL
   )
   if (is.null(fit)) return(FALSE)
@@ -282,7 +281,7 @@ kmSurvivalServer <- function(id, dataset, current_theme, psm_store = NULL) {
       lvls <- levels(as.factor(df[[input$strata_var]]))
       if (!is.null(input$strata_keep)) lvls <- intersect(lvls, input$strata_keep)
       if (length(lvls) == 0) return(NULL)
-      defaults <- km_resolve_palette("OncoDash (default)", n = length(lvls))
+      defaults <- km_resolve_palette("Celestial (default)", n = length(lvls))
       tagList(
         hr(),
         h5("Custom Stratum Colors"),
@@ -317,7 +316,10 @@ kmSurvivalServer <- function(id, dataset, current_theme, psm_store = NULL) {
           time = as.numeric(df_clean[[input$time_var]]),
           event = ifelse(df_clean[[input$event_var]] == input$event_target, 1, 0)
         )
-        if (!is.null(wcol)) df_plot$weights <- df_clean[[wcol]]
+        if (!is.null(wcol)) {
+          df_plot$weights <- df_clean[[wcol]]
+          df_plot$subclass <- df_clean$subclass
+        }
         list(data = df_plot, formula = as.formula("Surv(time, event) ~ 1"), stratified = FALSE, weights_col = wcol)
       } else {
         df_clean <- df_raw[!is.na(df_raw[[input$time_var]]) &
@@ -334,7 +336,10 @@ kmSurvivalServer <- function(id, dataset, current_theme, psm_store = NULL) {
           event = ifelse(df_clean[[input$event_var]] == input$event_target, 1, 0),
           strata = as.factor(as.character(df_clean[[input$strata_var]]))
         )
-        if (!is.null(wcol)) df_plot$weights <- df_clean[[wcol]]
+        if (!is.null(wcol)) {
+          df_plot$weights <- df_clean[[wcol]]
+          df_plot$subclass <- df_clean$subclass
+        }
 
         lvls <- levels(df_plot$strata)
         new_labels <- sapply(lvls, function(lvl) {
@@ -350,6 +355,7 @@ kmSurvivalServer <- function(id, dataset, current_theme, psm_store = NULL) {
 
     km_fit <- reactive({
       req(km_data())
+      require_packages_ui("survminer")
       kd <- km_data()
       if (!is.null(kd$weights_col)) surv_fit(kd$formula, data = kd$data, weights = kd$data$weights)
       else surv_fit(kd$formula, data = kd$data)
@@ -358,6 +364,7 @@ kmSurvivalServer <- function(id, dataset, current_theme, psm_store = NULL) {
     # --- Plotting ---
     km_plot_obj <- reactive({
       req(km_fit(), km_data())
+      require_packages_ui("survminer")
       fit <- km_fit()
       data <- km_data()$data
       n_strata <- if (km_data()$stratified) length(levels(data$strata)) else 1L
@@ -404,7 +411,7 @@ kmSurvivalServer <- function(id, dataset, current_theme, psm_store = NULL) {
       show_median_line <- isTRUE(input$show_median_lines) &&
         !all(is.na(surv_median(fit)$median))
 
-      ggtheme <- theme_oncodash(
+      ggtheme <- theme_celestial(
         current_theme(),
         base_size = input$base_font_size,
         show_grid = input$show_grid
@@ -479,14 +486,15 @@ kmSurvivalServer <- function(id, dataset, current_theme, psm_store = NULL) {
         expand = expansion(mult = c(0.06, 0.06))
       )
 
-      p$plot <- km_style_km_axes(p$plot) + x_scale
+      ink <- get_theme_colors(current_theme())$text
+      p$plot <- km_style_km_axes(p$plot, color = ink) + x_scale
       if (!is.null(pval_label)) {
         p$plot <- km_add_pval_annotation(
           p$plot,
           label = pval_label,
           position = input$pval_position,
           x_max = if (is.null(xlim)) x_max else xlim[2],
-          size = input$pval_size
+          size = input$pval_size, color = ink
         )
       }
 
@@ -498,6 +506,8 @@ kmSurvivalServer <- function(id, dataset, current_theme, psm_store = NULL) {
       if (input$show_risk && !is.null(p$table)) {
         p$table <- km_patch_risk_table_labels(p$table, fit, input$table_type, time_breaks)
         p$table <- p$table + table_theme + x_scale + coord_cartesian(clip = "off")
+        # survminer draws the counts in black whatever the theme
+        if (length(p$table$layers) >= 1L) p$table$layers[[1L]]$aes_params$colour <- ink
 
         aligned <- km_align_plot_table_margins(p$plot, p$table)
         p$plot <- aligned$plot
@@ -514,7 +524,12 @@ kmSurvivalServer <- function(id, dataset, current_theme, psm_store = NULL) {
     })
 
     output$plot_ui <- renderUI({
-      plotOutput(ns("km_plot"), height = paste0(input$plot_height, "px"), width = paste0(input$plot_width, "px"))
+      h <- if (is.numeric(input$plot_height) && is.finite(input$plot_height) && input$plot_height > 0) {
+        input$plot_height
+      } else {
+        600
+      }
+      plotOutput(ns("km_plot"), height = paste0(h, "px"), width = "100%")
     })
 
     output$km_plot <- renderPlot({
@@ -523,12 +538,27 @@ kmSurvivalServer <- function(id, dataset, current_theme, psm_store = NULL) {
     }, bg = "transparent")
 
     # --- Tables ---
+    surv_rates_df <- reactive({
+      req(km_fit(), km_data())
+      max_t <- max(km_data()$data$time, na.rm = TRUE)
+      interval <- max(1, as.numeric(input$time_interval %||% 12))
+      s <- summary(km_fit(), times = seq(0, max_t, by = interval), extend = TRUE)
+      tbl <- data.frame(
+        time = s$time,
+        n.risk = s$n.risk,
+        surv = round(s$surv * 100, 1),
+        ci = paste0("(", round(s$lower * 100, 1), "-", round(s$upper * 100, 1), ")"),
+        stringsAsFactors = FALSE
+      )
+      if (!is.null(s$strata)) {
+        tbl$strata <- gsub("^strata=", "", as.character(s$strata))
+      }
+      tbl
+    })
+
     output$surv_rates <- render_gt({
-      req(km_fit())
-      tbl <- as.data.frame(summary(km_fit(), times = seq(0, max(km_data()$data$time), by = input$time_interval))[c("time", "n.risk", "surv", "lower", "upper", "strata")])
-      tbl$surv <- round(tbl$surv * 100, 1)
-      tbl$ci <- paste0("(", round(tbl$lower * 100, 1), "-", round(tbl$upper * 100, 1), ")")
-      tbl %>% select(time, n.risk, surv, ci, strata) %>% gt()
+      req(surv_rates_df())
+      surv_rates_df() %>% gt()
     })
 
     output$median_table <- render_gt({
@@ -562,8 +592,8 @@ kmSurvivalServer <- function(id, dataset, current_theme, psm_store = NULL) {
     output$dl_tbl_surv_rates <- downloadHandler(
       filename = function() "survival_rates.csv",
       content = function(file) {
-        # Reuse logic or capture output
-        write.csv(as.data.frame(summary(km_fit())), file)
+        req(surv_rates_df())
+        write.csv(surv_rates_df(), file, row.names = FALSE)
       }
     )
 

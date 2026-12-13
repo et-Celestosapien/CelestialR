@@ -145,8 +145,9 @@ phTestServer <- function(id, dataset, current_theme) {
     # Combined Schoenfeld Residual Plot
     ph_plot_obj <- reactive({
       req(ph_zph())
+      require_packages_ui(c("survminer", "patchwork"))
       zph <- ph_zph()
-      plots <- ggcoxzph(zph, ggtheme = theme_oncodash(theme = current_theme()))
+      plots <- ggcoxzph(zph, ggtheme = theme_celestial(theme = current_theme()))
       
       # plots is a list of ggplot objects. Use patchwork to wrap them.
       if (length(plots) > 0) {
@@ -171,6 +172,7 @@ phTestServer <- function(id, dataset, current_theme) {
     # Log-log plot reactive
     loglog_plot_obj <- reactive({
       req(dataset(), input$time_var, input$event_var, input$event_target, input$loglog_strata)
+      require_packages_ui("survminer")
       df <- as.data.frame(dataset())
       df$time <- as.numeric(df[[input$time_var]])
       df$event <- ifelse(df[[input$event_var]] == input$event_target, 1, 0)
@@ -183,7 +185,7 @@ phTestServer <- function(id, dataset, current_theme) {
                  title = "Log(-Log(S(t))) vs Log(Time)",
                  xlab = "Log(Time)", ylab = "Log(-Log(S(t)))",
                  legend.title = input$loglog_strata,
-                 ggtheme = theme_oncodash(theme = current_theme()))
+                 ggtheme = theme_celestial(theme = current_theme()))
     })
 
     output$loglog_plot <- renderPlot({

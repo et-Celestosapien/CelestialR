@@ -149,6 +149,7 @@ subgroupServer <- function(id, dataset, current_theme) {
     # Forest plot reactive
     forest_plot_obj <- reactive({
       req(subgroup_results())
+      require_packages_ui("patchwork")
       sg <- subgroup_results()
       colors <- get_theme_colors(current_theme())
       
@@ -188,7 +189,7 @@ subgroupServer <- function(id, dataset, current_theme) {
         geom_point(aes(x = HR), shape = 15, size = 3.5, color = colors$accent, na.rm = TRUE) +
         annotate("text", x = 1, y = header_y, label = "Hazard Ratio", fontface = "bold", size = 5, color = colors$text) +
         scale_x_log10() + scale_y_continuous(limits = c(0.5, header_y + 0.5), expand = c(0, 0)) +
-        theme_classic(base_size = 14) + theme_oncodash(theme = current_theme()) +
+        theme_classic(base_size = 14) + theme_celestial(theme = current_theme()) +
         theme(axis.line.y = element_blank(), axis.text.y = element_blank(), axis.ticks.y = element_blank(), axis.title.y = element_blank())
 
       dd$hr_text <- ifelse(is.na(dd$HR), "", sprintf("%.2f (%.2f-%.2f)", dd$HR, dd$Lower, dd$Upper))
@@ -198,7 +199,7 @@ subgroupServer <- function(id, dataset, current_theme) {
         scale_y_continuous(limits = c(0.5, header_y + 0.5), expand = c(0, 0)) +
         scale_x_continuous(limits = c(0, 1)) + theme_void()
 
-      p_left + p_mid + p_right + plot_layout(widths = c(1.2, 2, 1.2)) & theme(plot.background = element_rect(fill = "transparent", color = NA))
+      p_left + p_mid + p_right + patchwork::plot_layout(widths = c(1.2, 2, 1.2)) & theme(plot.background = element_rect(fill = "transparent", color = NA))
     })
 
     output$forest_ui <- renderUI({

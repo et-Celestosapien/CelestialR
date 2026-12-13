@@ -5,8 +5,16 @@
 #' Build a frequency table with missing-value reporting
 freq_table <- function(x) {
   x_chr <- as.character(x)
+  has_na <- any(is.na(x))
   x_chr[is.na(x)] <- "(Missing)"
-  tbl <- as.data.frame(table(x_chr, useNA = "no"), stringsAsFactors = FALSE)
+  if (is.factor(x)) {
+    lvls <- levels(x)
+    if (has_na && !"(Missing)" %in% lvls) lvls <- c(lvls, "(Missing)")
+    tbl <- as.data.frame(table(factor(x_chr, levels = lvls), useNA = "no"),
+                         stringsAsFactors = FALSE)
+  } else {
+    tbl <- as.data.frame(table(x_chr, useNA = "no"), stringsAsFactors = FALSE)
+  }
   names(tbl) <- c("Value", "Frequency")
   total_n <- length(x)
   valid_n <- sum(!is.na(x))

@@ -5,6 +5,7 @@
 dataEditorUI <- function(id) {
   ns <- NS(id)
   tagList(
+    tags$script(src = "editor.js"),
     fluidRow(
       box(
         title = "Data Editor", status = "primary", solidHeader = TRUE, width = 12,
@@ -60,7 +61,7 @@ dataEditorUI <- function(id) {
             tags$p(
               class = "text-muted",
               style = "font-size: 12px; margin-bottom: 8px;",
-              "Double-click a cell to edit. Clear a numeric or date cell to set NA. Dates use YYYY-MM-DD."
+              "Double-click a cell to edit (value-labelled cells open a list). Clear a numeric or date cell to set NA. Dates use YYYY-MM-DD."
             ),
             withSpinner(DT::DTOutput(ns("data_view_tbl")), type = 6, color = "#7c3aed")
           ),
@@ -180,6 +181,35 @@ dataEditorServer <- function(id, data_store, undo_stack = NULL,
         refresh_var_proxy(df)
       }
     }, ignoreNULL = FALSE)
+
+    # Codes offered by the Data View dropdown, keyed by column position
+    observeEvent(data_store(), {
+      df <- data_store()
+      labelled <- lapply(seq_along(df), function(j) {
+        lbl <- attr(df[[j]], "labels")
+        if (is.null(lbl) || length(lbl) == 0L) return(NULL)
+        unname(Map(function(v, n) list(value = v, name = n),
+                   as.character(unname(lbl)), names(lbl)))
+      })
+      names(labelled) <- as.character(seq_along(labelled))
+      session$sendCustomMessage("celestialValueLabels", list(
+        id = ns("data_view_tbl"), input = ns("label_pick"),
+        columns = Filter(Negate(is.null), labelled)
+      ))
+    }, ignoreNULL = FALSE)
+
+    observeEvent(input$label_pick, {
+      pick <- input$label_pick
+      df <- data_store()
+      req(df)
+      tryCatch(
+        commit_change(df, set_cell(df, as.integer(pick$row), as.integer(pick$col), pick$value)),
+        error = function(e) {
+          showNotification(conditionMessage(e), type = "error", duration = 6)
+          refresh_data_proxy(df)
+        }
+      )
+    })
 
     # Toggle value labels in Data View without rebuilding the table
     observeEvent(input$show_labels, {

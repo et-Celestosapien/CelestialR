@@ -1373,3 +1373,32 @@ table.dataframe {
     body.sidebar-collapse .main-header .logo .brand-text { display: none; }
     body.sidebar-collapse .main-header .logo { padding: 0 11px !important; }
 }
+
+/* --- Full screen button (header) --- */
+.fullscreen-btn {
+    height: 50px;
+    padding: 0 14px;
+    background: transparent;
+    border: 0;
+    color: var(--color-header-text);
+    font-size: 16px;
+}
+.fullscreen-btn:hover { background: var(--color-header-hover); }
+
+/* --- Footer pinned to the bottom of the window --- */
+.footer-unified {
+    position: fixed;
+    bottom: 0;
+    left: 250px;
+    right: 0;
+    height: 36px;
+    padding: 8px 0;
+    background: var(--color-bg-primary);
+    z-index: 800;
+    transition: left 0.3s;
+}
+.content-wrapper .content { padding-bottom: 48px; }
+body.sidebar-collapse .footer-unified { left: 50px; }
+@media (max-width: 767px) {
+    .footer-unified, body.sidebar-collapse .footer-unified { left: 0; }
+}

@@ -57,6 +57,7 @@ if (!CELESTIAL_HEALTH$launch_ok) {
   }
 
   ui <- dashboardPage(
+    title = "Celestial R",  # else the tab shows the header HTML
     skin = "purple",
     dashboardHeader(
       title = tags$div(
@@ -72,6 +73,15 @@ if (!CELESTIAL_HEALTH$launch_ok) {
         tags$span(class = "brand-text", "Celestial R")
       ),
       titleWidth = 250,
+      tags$li(
+        class = "dropdown",
+        tags$button(
+          type = "button", id = "toggle_fullscreen", class = "fullscreen-btn",
+          title = "Full screen", `aria-label` = "Toggle full screen",
+          onclick = "document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()",
+          tags$i(class = "fas fa-expand", `aria-hidden` = "true")
+        )
+      ),
       tags$li(
         class = "dropdown",
         tags$div(
@@ -236,7 +246,7 @@ if (!CELESTIAL_HEALTH$launch_ok) {
       tags$footer(
         class = "footer-unified",
         tags$p(class = "text-sm-footer",
-               HTML(paste0("&copy; 2026 <span class='gradient-text-alt'>et Celestosapien</span>. All rights reserved.")))
+               HTML(paste0("&copy; 2027 <span class='gradient-text-alt'>Dr. MAT Asar</span>. All rights reserved.")))
       )
     )
   )

@@ -52,7 +52,8 @@ const ThemeManager = {
         if (!window.Shiny) return;
         if (!this._shinyBound) {
             this._shinyBound = true;
-            Shiny.addCustomMessageHandler('toggleTheme', () => {
+            // Shiny rejects a handler that does not declare exactly one argument
+            Shiny.addCustomMessageHandler('toggleTheme', (message) => {
                 this.toggle();
             });
         }

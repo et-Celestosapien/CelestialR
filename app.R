@@ -141,6 +141,8 @@ if (!CELESTIAL_HEALTH$launch_ok) {
         tags$link(rel = "stylesheet", type = "text/css", href = "custom.css"),
         tags$script(src = "theme_manager.js"),
         tags$script(HTML("
+          // AdminLTE icon rail when collapsed, so the sidebar hamburger stays reachable
+          $(function() { document.body.classList.add('sidebar-mini'); });
           function goToImportTab() {
             var link = document.querySelector('.sidebar-menu a[data-value=\"tab_import\"]');
             if (link) {

@@ -1333,5 +1333,43 @@ table.dataframe {
     }
 }
 
-/* DT fills a zero-height parent inside spinners, spilling messages out of the box */
-.datatables.html-fill-item { height: auto !important; }
+/* htmlwidgets draws an empty-table message absolutely, outside its box */
+.htmlwidgets-error { position: static !important; }
+
+/* --- Hamburger lives at the top of the sidebar (desktop) ---
+   It stays in the header's DOM (AdminLTE binds it there) and is only placed
+   over the sidebar. Collapsed, the sidebar keeps a 50px icon rail so the
+   button stays reachable. Phones keep it in the header: the sidebar is
+   off-screen there. */
+@media (min-width: 768px) {
+    .main-header .navbar .sidebar-toggle {
+        position: fixed;
+        top: 50px;
+        left: 0;
+        width: 250px;
+        height: 44px;
+        padding: 12px 17px;
+        text-align: right;
+        border-radius: 0;
+        color: var(--color-text-primary) !important;
+        transition: width 0.3s;
+        z-index: 1040;
+    }
+
+    .main-header .navbar .sidebar-toggle:hover,
+    .main-header .navbar .sidebar-toggle:focus {
+        background: var(--color-accent-primary-soft) !important;
+        color: var(--color-text-primary) !important;
+        border-radius: 0;
+    }
+
+    .main-sidebar { padding-top: 94px !important; }
+
+    body.sidebar-collapse .main-header .navbar .sidebar-toggle {
+        width: 50px;
+        text-align: center;
+    }
+
+    body.sidebar-collapse .main-header .logo .brand-text { display: none; }
+    body.sidebar-collapse .main-header .logo { padding: 0 11px !important; }
+}

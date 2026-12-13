@@ -2,7 +2,8 @@
 # Module: SPSS-Style Data Editor (Variable View & Data View)
 # ============================================================================
 
-dataEditorUI <- function(id) {
+# Buttons for the top app bar (placed in dashboardHeader by app.R)
+dataEditorToolbarUI <- function(id) {
   ns <- NS(id)
   help_text <- paste(
     "Data View: Arrow keys move focus. Enter, F2, double-click, or typing edits a cell; Backspace clears to NA.",
@@ -10,82 +11,79 @@ dataEditorUI <- function(id) {
     "Value-labelled cells open a filterable list (Up/Down, Enter/Tab to pick). Click row numbers to select rows. Dates use YYYY-MM-DD.",
     "Variable View: Select a row for actions or double-click a cell to edit. Type: Numeric, String, or Date. Values: e.g. 1=Male; 2=Female. Missing: e.g. 9, 99 or 90 thru 99 (+1 discrete value)."
   )
+  tags$div(
+    class = "editor-header-controls",
+    tags$span(
+      class = "editor-help-icon",
+      title = help_text,
+      `aria-label` = "Data Editor help",
+      icon("question-circle")
+    ),
+    conditionalPanel(
+      condition = "!input.editor_tabs || input.editor_tabs == 'Data View'",
+      ns = ns,
+      tags$div(
+        class = "editor-tab-actions",
+        tags$div(
+          class = "editor-check-wrap",
+          checkboxInput(ns("show_labels"), "Value labels", value = FALSE)
+        ),
+        actionButton(ns("add_row"), "Add Row", icon = icon("plus"),
+                     class = "btn-primary btn-sm", title = "Add row"),
+        actionButton(ns("delete_rows"), "Delete Rows", icon = icon("trash"),
+                     class = "btn-danger btn-sm", title = "Delete selected rows"),
+        tags$div(
+          class = "editor-sort-group",
+          tags$div(
+            class = "editor-sort-wrap",
+            selectInput(ns("sort_col"), label = NULL, choices = character(0), width = "115px")
+          ),
+          actionButton(ns("sort_asc"), "Asc", icon = icon("sort-amount-up"),
+                       class = "btn-default btn-sm", title = "Sort ascending"),
+          actionButton(ns("sort_desc"), "Desc", icon = icon("sort-amount-down"),
+                       class = "btn-default btn-sm", title = "Sort descending")
+        )
+      )
+    ),
+    conditionalPanel(
+      condition = "input.editor_tabs == 'Variable View'",
+      ns = ns,
+      tags$div(
+        class = "editor-tab-actions",
+        actionButton(ns("add_var"), "Add", icon = icon("plus"),
+                     class = "btn-primary btn-sm", title = "Add variable"),
+        actionButton(ns("dup_var"), "Duplicate", icon = icon("copy"),
+                     class = "btn-default btn-sm", title = "Duplicate variable"),
+        actionButton(ns("del_var"), "Delete", icon = icon("trash"),
+                     class = "btn-danger btn-sm", title = "Delete variable"),
+        actionButton(ns("move_up"), "Move Up", icon = icon("arrow-up"),
+                     class = "btn-default btn-sm", title = "Move variable up"),
+        actionButton(ns("move_down"), "Move Down", icon = icon("arrow-down"),
+                     class = "btn-default btn-sm", title = "Move variable down")
+      )
+    ),
+    tags$div(
+      class = "editor-common-actions",
+      actionButton(ns("undo_btn"), "Undo", icon = icon("undo"),
+                   class = "btn-default btn-sm", title = "Undo"),
+      downloadButton(
+        ns("dl_sav"), "Save .sav",
+        class = "btn-primary btn-sm",
+        title = "Note: SPSS measure level (Nominal/Ordinal/Scale) is not saved."
+      ),
+      downloadButton(ns("dl_csv"), "CSV", class = "btn-info btn-sm", title = "Save as CSV"),
+      uiOutput(ns("dl_xlsx_ui"), inline = TRUE)
+    )
+  )
+}
+
+dataEditorUI <- function(id) {
+  ns <- NS(id)
   tagList(
     tags$script(src = "editor.js"),
     fluidRow(
       class = "editor-box-row",
       box(
-        title = tags$div(
-          class = "editor-header-bar",
-          tags$span(
-            class = "editor-header-title",
-            "Data Editor",
-            tags$span(
-              class = "editor-help-icon",
-              title = help_text,
-              `aria-label` = "Data Editor help",
-              icon("question-circle")
-            )
-          ),
-          tags$div(
-            class = "editor-header-controls",
-            conditionalPanel(
-              condition = "!input.editor_tabs || input.editor_tabs == 'Data View'",
-              ns = ns,
-              tags$div(
-                class = "editor-tab-actions",
-                tags$div(
-                  class = "editor-check-wrap",
-                  checkboxInput(ns("show_labels"), "Value labels", value = FALSE)
-                ),
-                actionButton(ns("add_row"), "Add Row", icon = icon("plus"),
-                             class = "btn-primary btn-sm"),
-                actionButton(ns("delete_rows"), "Delete Rows", icon = icon("trash"),
-                             class = "btn-danger btn-sm"),
-                tags$div(
-                  class = "editor-sort-group",
-                  tags$div(
-                    class = "editor-sort-wrap",
-                    selectInput(ns("sort_col"), label = NULL, choices = character(0), width = "115px")
-                  ),
-                  actionButton(ns("sort_asc"), "Asc", icon = icon("sort-amount-up"),
-                               class = "btn-default btn-sm"),
-                  actionButton(ns("sort_desc"), "Desc", icon = icon("sort-amount-down"),
-                               class = "btn-default btn-sm")
-                )
-              )
-            ),
-            conditionalPanel(
-              condition = "input.editor_tabs == 'Variable View'",
-              ns = ns,
-              tags$div(
-                class = "editor-tab-actions",
-                actionButton(ns("add_var"), "Add", icon = icon("plus"),
-                             class = "btn-primary btn-sm"),
-                actionButton(ns("dup_var"), "Duplicate", icon = icon("copy"),
-                             class = "btn-default btn-sm"),
-                actionButton(ns("del_var"), "Delete", icon = icon("trash"),
-                             class = "btn-danger btn-sm"),
-                actionButton(ns("move_up"), "Move Up", icon = icon("arrow-up"),
-                             class = "btn-default btn-sm"),
-                actionButton(ns("move_down"), "Move Down", icon = icon("arrow-down"),
-                             class = "btn-default btn-sm")
-              )
-            ),
-            tags$div(
-              class = "editor-common-actions",
-              actionButton(ns("undo_btn"), "Undo", icon = icon("undo"),
-                           class = "btn-default btn-sm"),
-              downloadButton(
-                ns("dl_sav"), "Save .sav",
-                class = "btn-primary btn-sm",
-                title = "Note: SPSS measure level (Nominal/Ordinal/Scale) is not saved."
-              ),
-              downloadButton(ns("dl_csv"), "CSV", class = "btn-info btn-sm"),
-              uiOutput(ns("dl_xlsx_ui"), inline = TRUE)
-            )
-          )
-        ),
         status = "primary", solidHeader = TRUE, width = 12,
         tabsetPanel(
           id = ns("editor_tabs"),
@@ -721,7 +719,7 @@ dataEditorServer <- function(id, data_store, undo_stack = NULL,
         session$userData$pkg_version()
       }
       if (!pkg_available("writexl")) return(NULL)
-      downloadButton(ns("dl_xlsx"), "Excel", class = "btn-success btn-sm")
+      downloadButton(ns("dl_xlsx"), "Excel", class = "btn-success btn-sm", title = "Save as Excel")
     })
 
     output$dl_sav <- downloadHandler(

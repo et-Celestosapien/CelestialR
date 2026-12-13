@@ -602,6 +602,17 @@
     }
   }
 
+  // With scrollX the header is a separate table; re-measure when the width changes.
+  var adjustTimer = null;
+  $(window).on('resize', adjustSoon);
+  $(document).on('collapsed.pushMenu expanded.pushMenu', adjustSoon);
+  function adjustSoon() {
+    clearTimeout(adjustTimer);
+    adjustTimer = setTimeout(function () {
+      if (!activeEditor) $.fn.dataTable.tables({ visible: true, api: true }).columns.adjust();
+    }, 350);
+  }
+
   // Capture-phase mousedown: stop DT row selection on data cells (keep col 0 selectable).
   document.addEventListener('mousedown', function (e) {
     if (activeEditor && e.target === activeEditor.input) return;

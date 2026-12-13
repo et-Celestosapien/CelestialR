@@ -1406,62 +1406,24 @@ body.sidebar-collapse .footer-unified { left: 50px; }
     .footer-unified, body.sidebar-collapse .footer-unified { left: 0; }
 }
 
-/* --- Data Editor: Compact Box Header Toolbar --- */
-.editor-box-row .box-header {
-    padding: 8px 14px !important;
-    overflow: visible !important;
-}
-
-.editor-box-row .box-header .box-title {
-    display: block !important;
-    width: 100% !important;
-    margin: 0 !important;
-    font-size: 14px !important;
-    font-weight: 400 !important;
-    line-height: 1.4 !important;
-    overflow: visible !important;
-}
-
-.editor-header-bar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 6px 10px;
-    width: 100%;
-}
-
-.editor-header-title {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-weight: 600;
-    font-size: 16px;
-    color: var(--color-text-primary);
-    white-space: nowrap;
-}
+/* --- Data Editor toolbar in the top app bar --- */
+.main-header .navbar li.editor-toolbar { display: none; }
+body.has-dataset .main-header .navbar li.editor-toolbar { display: block; }
 
 .editor-help-icon {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    color: var(--color-text-secondary);
-    font-size: 14px;
+    color: var(--color-header-text);
+    font-size: 16px;
     cursor: help;
-    padding: 2px;
-    transition: color var(--transition);
-}
-
-.editor-help-icon:hover {
-    color: var(--color-accent-primary);
+    padding: 2px 4px;
 }
 
 .editor-header-controls {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
     gap: 6px;
-    margin-left: auto;
+    height: 50px;
+    padding: 0 8px;
+    color: var(--color-header-text);
 }
 
 .editor-tab-actions,
@@ -1475,8 +1437,25 @@ body.sidebar-collapse .footer-unified { left: 50px; }
 
 .editor-common-actions {
     padding-left: 6px;
-    border-left: 1px solid var(--color-border-subtle);
+    border-left: 1px solid rgba(255, 255, 255, 0.35);
 }
+
+/* On the coloured bar the accent buttons need to be light to stand out.
+   Shiny gives every button btn-default, hence the :not() list below. */
+.editor-header-controls .btn-primary {
+    background: #fff !important;
+    border-color: #fff !important;
+    color: #3730a3 !important;
+}
+
+.editor-header-controls .btn-default:not(.btn-primary):not(.btn-danger):not(.btn-info):not(.btn-success) {
+    background: rgba(255, 255, 255, 0.12) !important;
+    border-color: rgba(255, 255, 255, 0.45) !important;
+    color: #fff !important;
+}
+
+.editor-header-controls .btn-default:not(.btn-primary):not(.btn-danger):not(.btn-info):not(.btn-success):hover { background: rgba(255, 255, 255, 0.24) !important; }
+.editor-header-controls .btn-info { border-color: rgba(255, 255, 255, 0.45) !important; }
 
 .editor-check-wrap {
     display: inline-flex;
@@ -1533,10 +1512,6 @@ body.sidebar-collapse .footer-unified { left: 50px; }
     min-width: 170px;
     z-index: 10050 !important;
     font-size: 12.5px;
-}
-
-.editor-box-row .box-body {
-    padding-top: 8px;
 }
 
 .editor-box-row .tab-content {
@@ -1695,4 +1670,26 @@ table.dataTable thead td .noUi-handle {
     float: left;
     margin-left: 16px;
     padding-top: 4px;
+}
+
+/* Icon-only buttons when the full labels would not fit; each has a tooltip */
+@media (max-width: 1500px) {
+    .editor-header-controls .btn { font-size: 0 !important; min-width: 32px; }
+    .editor-header-controls .btn i { font-size: 13px; margin: 0; }
+}
+
+@media (min-width: 768px) and (max-width: 1199px) {
+    .editor-header-controls { gap: 3px; padding: 0 4px; }
+    .editor-tab-actions, .editor-common-actions, .editor-sort-group { gap: 3px; }
+    .editor-header-controls .btn { min-width: 28px; padding-left: 6px; padding-right: 6px; }
+    .editor-header-controls .editor-sort-wrap { width: 88px; }
+}
+
+/* If the bar ever wraps, let the header grow instead of covering the page
+   (AdminLTE caps it at 100px). */
+.main-header { max-height: none; display: flow-root; }
+
+@media (max-width: 767px) {
+    .editor-toolbar { width: 100%; }
+    .editor-header-controls { height: auto; flex-wrap: wrap; padding: 6px 8px; }
 }

@@ -74,6 +74,11 @@ if (!CELESTIAL_HEALTH$launch_ok) {
       ),
       titleWidth = 250,
       tags$li(
+        class = "dropdown editor-toolbar",
+        conditionalPanel("input.sidebar_menu == 'tab_editor'",
+                         dataEditorToolbarUI("data_editor"))
+      ),
+      tags$li(
         class = "dropdown",
         tags$button(
           type = "button", id = "toggle_fullscreen", class = "fullscreen-btn",

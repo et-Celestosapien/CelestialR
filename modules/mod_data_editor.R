@@ -4,93 +4,101 @@
 
 dataEditorUI <- function(id) {
   ns <- NS(id)
+  help_text <- paste(
+    "Data View: Arrow keys move focus. Enter, F2, double-click, or typing edits a cell; Backspace clears to NA.",
+    "In editor: Enter/Shift+Enter commits & moves down/up; Tab/Shift+Tab moves right/left; Esc cancels.",
+    "Value-labelled cells open a filterable list (Up/Down, Enter/Tab to pick). Click row numbers to select rows. Dates use YYYY-MM-DD.",
+    "Variable View: Select a row for actions or double-click a cell to edit. Type: Numeric, String, or Date. Values: e.g. 1=Male; 2=Female. Missing: e.g. 9, 99 or 90 thru 99 (+1 discrete value)."
+  )
   tagList(
     tags$script(src = "editor.js"),
     fluidRow(
+      class = "editor-box-row",
       box(
-        title = "Data Editor", status = "primary", solidHeader = TRUE, width = 12,
-        tags$div(
-          style = "display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px;",
-          tags$div(
-            style = "display: flex; flex-wrap: wrap; align-items: center; gap: 8px;",
-            actionButton(ns("undo_btn"), "Undo", icon = icon("undo"),
-                         class = "btn-default btn-sm"),
-            tags$small(
-              class = "text-muted",
-              icon("info-circle"),
-              " Note: SPSS measure level (Nominal/Ordinal/Scale) is not saved."
+        title = tags$div(
+          class = "editor-header-bar",
+          tags$span(
+            class = "editor-header-title",
+            "Data Editor",
+            tags$span(
+              class = "editor-help-icon",
+              title = help_text,
+              `aria-label` = "Data Editor help",
+              icon("question-circle")
             )
           ),
           tags$div(
-            style = "display: flex; flex-wrap: wrap; align-items: center; gap: 6px;",
-            downloadButton(ns("dl_sav"), "Download .sav", class = "btn-primary btn-sm"),
-            downloadButton(ns("dl_csv"), "Download .csv", class = "btn-info btn-sm"),
-            uiOutput(ns("dl_xlsx_ui"), inline = TRUE)
+            class = "editor-header-controls",
+            conditionalPanel(
+              condition = "!input.editor_tabs || input.editor_tabs == 'Data View'",
+              ns = ns,
+              tags$div(
+                class = "editor-tab-actions",
+                tags$div(
+                  class = "editor-check-wrap",
+                  checkboxInput(ns("show_labels"), "Value labels", value = FALSE)
+                ),
+                actionButton(ns("add_row"), "Add Row", icon = icon("plus"),
+                             class = "btn-primary btn-sm"),
+                actionButton(ns("delete_rows"), "Delete Rows", icon = icon("trash"),
+                             class = "btn-danger btn-sm"),
+                tags$div(
+                  class = "editor-sort-group",
+                  tags$div(
+                    class = "editor-sort-wrap",
+                    selectInput(ns("sort_col"), label = NULL, choices = character(0), width = "115px")
+                  ),
+                  actionButton(ns("sort_asc"), "Asc", icon = icon("sort-amount-up"),
+                               class = "btn-default btn-sm"),
+                  actionButton(ns("sort_desc"), "Desc", icon = icon("sort-amount-down"),
+                               class = "btn-default btn-sm")
+                )
+              )
+            ),
+            conditionalPanel(
+              condition = "input.editor_tabs == 'Variable View'",
+              ns = ns,
+              tags$div(
+                class = "editor-tab-actions",
+                actionButton(ns("add_var"), "Add", icon = icon("plus"),
+                             class = "btn-primary btn-sm"),
+                actionButton(ns("dup_var"), "Duplicate", icon = icon("copy"),
+                             class = "btn-default btn-sm"),
+                actionButton(ns("del_var"), "Delete", icon = icon("trash"),
+                             class = "btn-danger btn-sm"),
+                actionButton(ns("move_up"), "Move Up", icon = icon("arrow-up"),
+                             class = "btn-default btn-sm"),
+                actionButton(ns("move_down"), "Move Down", icon = icon("arrow-down"),
+                             class = "btn-default btn-sm")
+              )
+            ),
+            tags$div(
+              class = "editor-common-actions",
+              actionButton(ns("undo_btn"), "Undo", icon = icon("undo"),
+                           class = "btn-default btn-sm"),
+              downloadButton(
+                ns("dl_sav"), "Save .sav",
+                class = "btn-primary btn-sm",
+                title = "Note: SPSS measure level (Nominal/Ordinal/Scale) is not saved."
+              ),
+              downloadButton(ns("dl_csv"), "CSV", class = "btn-info btn-sm"),
+              uiOutput(ns("dl_xlsx_ui"), inline = TRUE)
+            )
           )
         ),
+        status = "primary", solidHeader = TRUE, width = 12,
         tabsetPanel(
           id = ns("editor_tabs"),
           tabPanel(
             title = "Data View",
             value = "Data View",
             icon = icon("table"),
-            br(),
-            tags$div(
-              style = "display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 10px;",
-              tags$div(
-                style = "margin-top: 4px;",
-                checkboxInput(ns("show_labels"), "Show value labels", value = FALSE)
-              ),
-              actionButton(ns("add_row"), "Add Row", icon = icon("plus"),
-                           class = "btn-primary btn-sm"),
-              actionButton(ns("delete_rows"), "Delete Selected Rows", icon = icon("trash"),
-                           class = "btn-danger btn-sm"),
-              tags$div(
-                style = "display: flex; align-items: center; gap: 6px; margin-left: auto;",
-                tags$span(class = "text-muted", style = "font-size: 12px;", "Sort by:"),
-                tags$div(
-                  style = "min-width: 170px; margin-bottom: -15px;",
-                  selectInput(ns("sort_col"), label = NULL, choices = character(0), width = "170px")
-                ),
-                actionButton(ns("sort_asc"), "Asc", icon = icon("sort-amount-up"),
-                             class = "btn-default btn-sm"),
-                actionButton(ns("sort_desc"), "Desc", icon = icon("sort-amount-down"),
-                             class = "btn-default btn-sm")
-              )
-            ),
-            tags$p(
-              class = "text-muted",
-              style = "font-size: 12px; margin-bottom: 8px;",
-              "Double-click a cell to edit (value-labelled cells open a list). Clear a numeric or date cell to set NA. Dates use YYYY-MM-DD."
-            ),
             withSpinner(DT::DTOutput(ns("data_view_tbl")), type = 6, color = "#7c3aed")
           ),
           tabPanel(
             title = "Variable View",
             value = "Variable View",
             icon = icon("sliders-h"),
-            br(),
-            tags$div(
-              style = "display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 10px;",
-              actionButton(ns("add_var"), "Add", icon = icon("plus"),
-                           class = "btn-primary btn-sm"),
-              actionButton(ns("dup_var"), "Duplicate", icon = icon("copy"),
-                           class = "btn-default btn-sm"),
-              actionButton(ns("del_var"), "Delete", icon = icon("trash"),
-                           class = "btn-danger btn-sm"),
-              actionButton(ns("move_up"), "Move Up", icon = icon("arrow-up"),
-                           class = "btn-default btn-sm"),
-              actionButton(ns("move_down"), "Move Down", icon = icon("arrow-down"),
-                           class = "btn-default btn-sm")
-            ),
-            tags$p(
-              class = "text-muted",
-              style = "font-size: 12px; margin-bottom: 8px;",
-              "Select a row for actions, or double-click a cell to edit. ",
-              "Type: Numeric, String, or Date. ",
-              "Values: e.g. 1=Male; 2=Female. ",
-              "Missing: e.g. 9, 99 or 90 thru 99 (optionally +1 discrete value)."
-            ),
             withSpinner(DT::DTOutput(ns("var_view_tbl")), type = 6, color = "#7c3aed")
           )
         )
@@ -115,8 +123,20 @@ dataEditorServer <- function(id, data_store, undo_stack = NULL,
     # edits use DT::replaceData() and never rebuild the 100k-row DataTable.
     data_rebuild <- reactiveVal(0L)
     var_rebuild <- reactiveVal(0L)
-    rendered_cols <- NULL
+    rendered_schema <- NULL
     var_mounted <- FALSE
+
+    data_schema <- function(df, show_labels = isTRUE(isolate(input$show_labels))) {
+      if (is.null(df)) return(NULL)
+      vapply(df, function(x) {
+        if (inherits(x, "Date") || inherits(x, "POSIXt")) return("date")
+        if (is.factor(x)) return("character")
+        lbl <- attr(x, "labels")
+        if (isTRUE(show_labels) && !is.null(lbl) && length(lbl) > 0L) return("character")
+        t <- typeof(x)
+        if (t %in% c("integer", "double")) "numeric" else t
+      }, character(1L))
+    }
 
     pending_type_change <- reactiveVal(NULL)
     pending_del_var <- reactiveVal(NULL)
@@ -153,10 +173,11 @@ dataEditorServer <- function(id, data_store, undo_stack = NULL,
     observeEvent(data_store(), {
       df <- data_store()
       new_cols <- if (is.null(df)) NULL else names(df)
-      schema_changed <- !identical(new_cols, rendered_cols)
+      new_schema <- data_schema(df)
+      schema_changed <- !identical(new_schema, rendered_schema)
 
       if (schema_changed) {
-        rendered_cols <<- new_cols
+        rendered_schema <<- new_schema
         data_rebuild(data_rebuild() + 1L)
 
         cur_sort <- isolate(input$sort_col)
@@ -182,7 +203,7 @@ dataEditorServer <- function(id, data_store, undo_stack = NULL,
       }
     }, ignoreNULL = FALSE)
 
-    # Codes offered by the Data View dropdown, keyed by column position
+    # Codes offered by the Data View combobox, keyed by column position
     observeEvent(data_store(), {
       df <- data_store()
       labelled <- lapply(seq_along(df), function(j) {
@@ -193,29 +214,53 @@ dataEditorServer <- function(id, data_store, undo_stack = NULL,
       })
       names(labelled) <- as.character(seq_along(labelled))
       session$sendCustomMessage("celestialValueLabels", list(
-        id = ns("data_view_tbl"), input = ns("label_pick"),
+        id = ns("data_view_tbl"), input = ns("cell_commit"),
         columns = Filter(Negate(is.null), labelled)
       ))
     }, ignoreNULL = FALSE)
 
-    observeEvent(input$label_pick, {
-      pick <- input$label_pick
+    observeEvent(input$cell_commit, {
+      pick <- input$cell_commit
       df <- data_store()
-      req(df)
-      tryCatch(
-        commit_change(df, set_cell(df, as.integer(pick$row), as.integer(pick$col), pick$value)),
-        error = function(e) {
-          showNotification(conditionMessage(e), type = "error", duration = 6)
+      req(df, pick)
+
+      row_i <- as.integer(pick$row)
+      col_j <- as.integer(pick$col)
+      val <- pick$value
+      if (is.null(val) || (is.character(val) && length(val) == 1L && !nzchar(val))) {
+        val <- NA
+      }
+
+      if (is.na(row_i) || is.na(col_j) || col_j < 1L || col_j > ncol(df)) {
+        refresh_data_proxy(df)
+        return()
+      }
+
+      tryCatch({
+        new_df <- set_cell(
+          df,
+          row = row_i,
+          col = col_j,
+          value = val,
+          match_label = isTRUE(input$show_labels) && !isTRUE(pick$is_code)
+        )
+        if (identical(df, new_df)) {
           refresh_data_proxy(df)
+        } else {
+          commit_change(df, new_df)
         }
-      )
+      }, error = function(e) {
+        showNotification(conditionMessage(e), type = "error", duration = 6)
+        refresh_data_proxy(df)
+      })
     })
 
-    # Toggle value labels in Data View without rebuilding the table
+    # Toggling value labels changes displayed column types -> rebuild table & filters
     observeEvent(input$show_labels, {
       df <- data_store()
-      if (!is.null(df) && ncol(df) > 0L && identical(names(df), rendered_cols)) {
-        refresh_data_proxy(df)
+      if (!is.null(df) && ncol(df) > 0L) {
+        rendered_schema <<- data_schema(df, show_labels = isTRUE(input$show_labels))
+        data_rebuild(data_rebuild() + 1L)
       }
     }, ignoreInit = TRUE)
 
@@ -269,48 +314,21 @@ dataEditorServer <- function(id, data_store, undo_stack = NULL,
         disp,
         rownames = TRUE,
         escape = TRUE,
+        extensions = "KeyTable",
+        filter = "top",
         selection = "multiple",
-        editable = list(target = "cell", disable = list(columns = 0)),
         options = list(
+          keys = TRUE,
           pageLength = 25,
           lengthMenu = c(10, 25, 50, 100),
           scrollX = TRUE,
           ordering = FALSE,
-          dom = "lfrtip",
+          dom = "rtilp",
           columnDefs = list(list(className = "dt-nowrap", targets = "_all"))
         ),
         class = "compact stripe hover cell-border"
       )
     }, server = TRUE)
-
-    observeEvent(input$data_view_tbl_cell_edit, {
-      info <- input$data_view_tbl_cell_edit
-      df <- data_store()
-      req(df, info)
-
-      row_i <- as.integer(info$row)
-      col_j <- as.integer(info$col)
-      val <- info$value
-
-      if (is.na(row_i) || is.na(col_j) || col_j < 1L || col_j > ncol(df)) {
-        refresh_data_proxy(df)
-        return()
-      }
-
-      tryCatch({
-        new_df <- set_cell(
-          df,
-          row = row_i,
-          col = col_j,
-          value = val,
-          match_label = isTRUE(input$show_labels)
-        )
-        commit_change(df, new_df)
-      }, error = function(e) {
-        showNotification(conditionMessage(e), type = "error", duration = 6)
-        refresh_data_proxy(df)
-      })
-    })
 
     # Add Row
     observeEvent(input$add_row, {
@@ -703,7 +721,7 @@ dataEditorServer <- function(id, data_store, undo_stack = NULL,
         session$userData$pkg_version()
       }
       if (!pkg_available("writexl")) return(NULL)
-      downloadButton(ns("dl_xlsx"), "Download .xlsx", class = "btn-success btn-sm")
+      downloadButton(ns("dl_xlsx"), "Excel", class = "btn-success btn-sm")
     })
 
     output$dl_sav <- downloadHandler(

@@ -383,3 +383,9 @@ test_that("write_spss saves names that SPSS rejects", {
   expect_equal(names(x), c("Tumor_Size", "v_1st", "by_"))
   expect_equal(attr(x$Tumor_Size, "label"), "Tumor Size")
 })
+
+test_that("value labels are not mistaken for a variable label", {
+  df <- data.frame(sex = haven::labelled(c(1, 2), c(Male = 1, Female = 2)))
+  expect_identical(variable_table(df)$Label, "")
+  expect_null(attr(set_cell(df, 1, 1, 2)$sex, "label", exact = TRUE))
+})

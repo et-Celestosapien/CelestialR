@@ -188,7 +188,7 @@ SPSS_RESERVED_WORDS <- c(
 #' Subset rows while preserving all column metadata (label, format.spss, haven_labelled)
 .subset_rows_preserve <- function(df, idx) {
   cols <- lapply(df, function(x) {
-    lbl <- attr(x, "label")
+    lbl <- attr(x, "label", exact = TRUE)
     fmt <- attr(x, "format.spss")
     res <- x[idx]
     if (!is.null(lbl)) attr(res, "label") <- lbl
@@ -562,7 +562,7 @@ variable_table <- function(df) {
   nms <- names(df)
   types <- vapply(df, spss_var_type, character(1L), USE.NAMES = FALSE)
   labels <- vapply(df, function(x) {
-    lbl <- attr(x, "label")
+    lbl <- attr(x, "label", exact = TRUE)
     if (is.null(lbl) || length(lbl) == 0L || is.na(lbl[1L])) "" else as.character(lbl[1L])
   }, character(1L), USE.NAMES = FALSE)
   val_lbls <- vapply(df, function(x) {
@@ -747,7 +747,7 @@ set_variable <- function(df, name, field, value) {
     if (identical(col_type, new_type)) return(df)
 
     conv <- .convert_column_values(col, new_type)
-    lbl <- attr(col, "label")
+    lbl <- attr(col, "label", exact = TRUE)
     old_labels <- attr(col, "labels")
     old_na_vals <- attr(col, "na_values")
 
@@ -822,7 +822,7 @@ set_variable <- function(df, name, field, value) {
     df[[name]] <- .build_spss_column(
       raw = .bare_values(col),
       type = col_type,
-      label = attr(col, "label"),
+      label = attr(col, "label", exact = TRUE),
       labels = parsed_labels,
       na_values = attr(col, "na_values"),
       na_range = attr(col, "na_range"),
@@ -836,7 +836,7 @@ set_variable <- function(df, name, field, value) {
     df[[name]] <- .build_spss_column(
       raw = .bare_values(col),
       type = col_type,
-      label = attr(col, "label"),
+      label = attr(col, "label", exact = TRUE),
       labels = attr(col, "labels"),
       na_values = parsed_miss$na_values,
       na_range = parsed_miss$na_range,
@@ -881,7 +881,7 @@ set_variable <- function(df, name, field, value) {
     df[[name]] <- .build_spss_column(
       raw = .bare_values(col),
       type = "Numeric",
-      label = attr(col, "label"),
+      label = attr(col, "label", exact = TRUE),
       labels = attr(col, "labels"),
       na_values = attr(col, "na_values"),
       na_range = attr(col, "na_range"),
@@ -965,7 +965,7 @@ set_cell <- function(df, row, col, value, match_label = FALSE) {
     df[[col_name]] <- .build_spss_column(
       raw = raw,
       type = "Numeric",
-      label = attr(x, "label"),
+      label = attr(x, "label", exact = TRUE),
       labels = val_labels,
       na_values = attr(x, "na_values"),
       na_range = attr(x, "na_range"),
@@ -995,7 +995,7 @@ set_cell <- function(df, row, col, value, match_label = FALSE) {
     df[[col_name]] <- .build_spss_column(
       raw = raw,
       type = "Date",
-      label = attr(x, "label"),
+      label = attr(x, "label", exact = TRUE),
       format_spss = attr(x, "format.spss")
     )
     return(df)
@@ -1016,7 +1016,7 @@ set_cell <- function(df, row, col, value, match_label = FALSE) {
   }
 
   if (is.factor(x)) {
-    lbl <- attr(x, "label")
+    lbl <- attr(x, "label", exact = TRUE)
     fmt <- attr(x, "format.spss")
     if (!is.na(new_val) && !(new_val %in% levels(x))) {
       levels(x) <- c(levels(x), new_val)
@@ -1033,7 +1033,7 @@ set_cell <- function(df, row, col, value, match_label = FALSE) {
   df[[col_name]] <- .build_spss_column(
     raw = raw,
     type = "String",
-    label = attr(x, "label"),
+    label = attr(x, "label", exact = TRUE),
     labels = val_labels,
     na_values = attr(x, "na_values"),
     na_range = NULL,
@@ -1173,7 +1173,7 @@ add_row <- function(df, n = 1L) {
   }
 
   cols <- lapply(df, function(x) {
-    lbl <- attr(x, "label")
+    lbl <- attr(x, "label", exact = TRUE)
     fmt <- attr(x, "format.spss")
 
     if (haven::is.labelled(x)) {

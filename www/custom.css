@@ -1342,8 +1342,11 @@ table.dataframe {
    button stays reachable. Phones keep it in the header: the sidebar is
    off-screen there. */
 @media (min-width: 768px) {
+    /* absolute, not fixed: it must scroll away with the sidebar it sits in */
+    .main-header .navbar { position: static; }
+
     .main-header .navbar .sidebar-toggle {
-        position: fixed;
+        position: absolute;
         top: 50px;
         left: 0;
         width: 250px;
@@ -1401,4 +1404,295 @@ table.dataframe {
 body.sidebar-collapse .footer-unified { left: 50px; }
 @media (max-width: 767px) {
     .footer-unified, body.sidebar-collapse .footer-unified { left: 0; }
+}
+
+/* --- Data Editor: Compact Box Header Toolbar --- */
+.editor-box-row .box-header {
+    padding: 8px 14px !important;
+    overflow: visible !important;
+}
+
+.editor-box-row .box-header .box-title {
+    display: block !important;
+    width: 100% !important;
+    margin: 0 !important;
+    font-size: 14px !important;
+    font-weight: 400 !important;
+    line-height: 1.4 !important;
+    overflow: visible !important;
+}
+
+.editor-header-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 10px;
+    width: 100%;
+}
+
+.editor-header-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 600;
+    font-size: 16px;
+    color: var(--color-text-primary);
+    white-space: nowrap;
+}
+
+.editor-help-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--color-text-secondary);
+    font-size: 14px;
+    cursor: help;
+    padding: 2px;
+    transition: color var(--transition);
+}
+
+.editor-help-icon:hover {
+    color: var(--color-accent-primary);
+}
+
+.editor-header-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+}
+
+.editor-tab-actions,
+.editor-common-actions,
+.editor-sort-group {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+}
+
+.editor-common-actions {
+    padding-left: 6px;
+    border-left: 1px solid var(--color-border-subtle);
+}
+
+.editor-check-wrap {
+    display: inline-flex;
+    align-items: center;
+    margin-right: 2px;
+}
+
+.editor-check-wrap .shiny-input-container,
+.editor-check-wrap .checkbox {
+    margin: 0 !important;
+    min-height: 0 !important;
+}
+
+.editor-check-wrap .checkbox label {
+    padding-left: 20px;
+    font-size: 12.5px;
+    font-weight: 500;
+    line-height: 1.3;
+    white-space: nowrap;
+    margin: 0;
+}
+
+.editor-check-wrap .checkbox input[type="checkbox"] {
+    margin-top: 2px;
+}
+
+.editor-sort-wrap {
+    position: relative;
+    width: 115px;
+    overflow: visible !important;
+}
+
+.editor-sort-wrap .shiny-input-container,
+.editor-sort-wrap .selectize-control {
+    margin: 0 !important;
+}
+
+.editor-sort-wrap .selectize-input {
+    min-height: 30px !important;
+    height: 30px !important;
+    padding: 4px 24px 4px 8px !important;
+    font-size: 12px !important;
+    line-height: 20px !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.editor-sort-wrap .selectize-input > input {
+    font-size: 12px !important;
+}
+
+.editor-sort-wrap .selectize-dropdown {
+    min-width: 170px;
+    z-index: 10050 !important;
+    font-size: 12.5px;
+}
+
+.editor-box-row .box-body {
+    padding-top: 8px;
+}
+
+.editor-box-row .tab-content {
+    padding-top: 8px;
+}
+
+/* --- DataTables KeyTable Focused Cell & Inline Grid Editor --- */
+table.dataTable td.focus,
+table.dataTable tbody td.focus,
+table.dataTable th.focus {
+    outline: 2px solid var(--color-accent-primary) !important;
+    outline-offset: -2px !important;
+    box-shadow: inset 0 0 0 1px var(--color-accent-primary) !important;
+    background-color: var(--color-accent-primary-soft) !important;
+}
+
+[data-theme="dark"] table.dataTable td.focus,
+[data-theme="dark"] table.dataTable tbody td.focus,
+[data-theme="dark"] table.dataTable th.focus {
+    outline-color: var(--color-accent-primary-hover) !important;
+    box-shadow: inset 0 0 0 1px var(--color-accent-primary-hover) !important;
+}
+
+table.dataTable tbody tr.selected td.focus {
+    outline-color: #ffffff !important;
+    box-shadow: inset 0 0 0 1px #ffffff !important;
+    background-color: var(--color-accent-solid-hover) !important;
+    color: #ffffff !important;
+}
+
+table.dataTable tbody td.celestial-editing {
+    padding: 2px 4px !important;
+}
+
+.celestial-cell-input {
+    width: 100% !important;
+    min-width: 80px;
+    height: 24px !important;
+    padding: 1px 6px !important;
+    font-size: inherit !important;
+    line-height: 1.3 !important;
+    border-radius: 4px !important;
+}
+
+.celestial-combo-list {
+    position: fixed;
+    z-index: 10050;
+    overflow-y: auto;
+    background: var(--color-bg-elevated);
+    color: var(--color-text-primary);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-lg);
+    padding: 4px 0;
+    font-size: 13px;
+}
+
+.celestial-combo-option {
+    padding: 5px 10px;
+    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--color-text-primary);
+}
+
+.celestial-combo-option.is-missing {
+    color: var(--color-text-secondary);
+    font-style: italic;
+}
+
+.celestial-combo-option:hover,
+.celestial-combo-option.is-active {
+    background: var(--color-accent-primary-soft);
+    color: var(--color-accent-text);
+}
+
+.celestial-combo-option.is-active {
+    font-weight: 600;
+}
+
+/* --- DataTables Column Filter Row (Light & Dark Contrast) --- */
+table.dataTable thead td {
+    padding: 4px 6px !important;
+    background-color: var(--color-bg-subtle) !important;
+    vertical-align: middle !important;
+}
+
+table.dataTable thead td .form-group {
+    margin-bottom: 0 !important;
+}
+
+table.dataTable thead td input.form-control {
+    height: 26px !important;
+    min-width: 60px;
+    padding: 2px 22px 2px 6px !important;
+    font-size: 12px !important;
+    line-height: 1.3 !important;
+    background-color: var(--color-bg-elevated) !important;
+    color: var(--color-text-primary) !important;
+    border: 1px solid var(--color-border) !important;
+    border-radius: 5px !important;
+}
+
+table.dataTable thead td .form-control-feedback {
+    height: 26px !important;
+    line-height: 26px !important;
+    width: 24px !important;
+    color: var(--color-text-secondary) !important;
+    font-size: 12px;
+}
+
+table.dataTable thead td .selectize-control {
+    margin-bottom: 0 !important;
+    min-width: 80px;
+}
+
+table.dataTable thead td .selectize-input {
+    min-height: 26px !important;
+    padding: 2px 6px !important;
+    font-size: 12px !important;
+}
+
+table.dataTable thead td div[style*="position: absolute"] {
+    background-color: var(--color-bg-elevated) !important;
+    color: var(--color-text-primary) !important;
+    border: 1px solid var(--color-border) !important;
+    box-shadow: var(--shadow-lg) !important;
+    z-index: 10020 !important;
+}
+
+table.dataTable thead td .noUi-target {
+    background: var(--color-bg-secondary) !important;
+    border-color: var(--color-border) !important;
+    box-shadow: none !important;
+}
+
+table.dataTable thead td .noUi-connect {
+    background: var(--color-accent-primary) !important;
+}
+
+table.dataTable thead td .noUi-handle {
+    background: var(--color-bg-elevated) !important;
+    border-color: var(--color-accent-primary) !important;
+    box-shadow: var(--shadow-sm) !important;
+}
+
+/* scrollX keeps a hidden copy of the header for column sizing; keep it flat */
+#data_editor-data_view_tbl .dataTables_scrollBody thead td {
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    border: 0 !important;
+}
+
+#data_editor-data_view_tbl .dataTables_length {
+    float: left;
+    margin-left: 16px;
+    padding-top: 4px;
 }
